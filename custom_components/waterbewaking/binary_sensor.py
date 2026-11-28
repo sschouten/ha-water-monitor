@@ -1,4 +1,4 @@
-"""Binary sensors for Water Monitor."""
+"""Binary sensors for Waterbewaking."""
 
 from __future__ import annotations
 
@@ -42,6 +42,9 @@ BINARY_SENSORS: tuple[WaterBinaryDescription, ...] = (
             "leak_after_minutes": m.leak_duration.total_seconds() / 60,
             "night": m.in_night(),
             "night_notified": m.night_notified,
+            "test": m.test_active,
+            "valve_closed": m.valve_closed,
+            "valve_closed_by": m.valve_closed_by,
         },
     ),
     WaterBinaryDescription(
@@ -50,6 +53,26 @@ BINARY_SENSORS: tuple[WaterBinaryDescription, ...] = (
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda m: m.abnormal,
         attrs_fn=lambda m: {"days_above_threshold": m.streak, "alarm_days": m.alarm_days},
+    ),
+    WaterBinaryDescription(
+        key="toilet_leak",
+        translation_key="toilet_leak",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=lambda m: m.toilet_leak,
+        attrs_fn=lambda m: {
+            "since": m.toilet_since.isoformat() if m.toilet_since else None,
+            "events": m.toilet_events,
+        },
+    ),
+    WaterBinaryDescription(
+        key="meter_ok",
+        translation_key="meter_ok",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        value_fn=lambda m: m.health_ok,
+        attrs_fn=lambda m: {
+            "meter_entity": m.meter_entity,
+            "unavailable_since": m.meter_bad_since.isoformat() if m.meter_bad_since else None,
+        },
     ),
     WaterBinaryDescription(
         key="night_window",

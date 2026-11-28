@@ -1,4 +1,4 @@
-"""Water Monitor: water usage and leak detection for any water meter sensor."""
+"""Waterbewaking: water usage and leak detection for any water meter sensor."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from homeassistant.core import HomeAssistant
 
 from .monitor import WaterMonitor
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SWITCH]
 
 type WaterMonitorConfigEntry = ConfigEntry[WaterMonitor]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WaterMonitorConfigEntry) -> bool:
-    """Set up Water Monitor from a config entry."""
+    """Set up Waterbewaking from a config entry."""
     monitor = WaterMonitor(hass, entry)
     await monitor.async_start()
     entry.runtime_data = monitor

@@ -1,0 +1,41 @@
+"""Leak test switch for Waterbewaking."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import WaterMonitorConfigEntry
+from .entity import WaterMonitorEntity
+
+LEAK_TEST = SwitchEntityDescription(
+    key="leak_test",
+    translation_key="leak_test",
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: WaterMonitorConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    async_add_entities([LeakTestSwitch(entry.runtime_data, LEAK_TEST, "switch")])
+
+
+class LeakTestSwitch(WaterMonitorEntity, SwitchEntity):
+    """Simulates a leak for a few minutes to test notifications and dashboards."""
+
+    @property
+    def is_on(self) -> bool:
+        return self.monitor.test_active
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.monitor.async_start_leak_test()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.monitor.async_stop_leak_test()

@@ -1,6 +1,6 @@
 {
-  "domain": "water_monitor",
-  "name": "Water Monitor",
+  "domain": "waterbewaking",
+  "name": "Waterbewaking",
   "codeowners": ["@sschouten"],
   "config_flow": true,
   "dependencies": ["recorder"],
@@ -9,5 +9,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/sschouten/ha-water-monitor/issues",
   "requirements": [],
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

@@ -1,0 +1,204 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Waterbewaking",
+        "description": "Choose the water meter sensor (total reading). A flow sensor makes session durations more accurate; a hot water sensor adds hot water % per session.",
+        "data": {
+          "name": "Name",
+          "meter_entity": "Water meter (total reading)",
+          "flow_entity": "Flow sensor (optional)",
+          "hot_water_entity": "Hot water tap sensor (optional)",
+          "notify_action": "Notification action",
+          "notify_target": "Notification target"
+        },
+        "data_description": {
+          "notify_target": "E.g. a WhatsApp group id, or a notify entity when the action is notify.send_message."
+        }
+      }
+    },
+    "error": {
+      "invalid_action": "Use the format domain.action, e.g. whatsapp.send_message"
+    },
+    "abort": {
+      "already_configured": "This meter is already monitored"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Waterbewaking settings",
+        "sections": {
+          "bronnen": {
+            "name": "Sources",
+            "data": {
+              "flow_entity": "Flow sensor (optional)",
+              "hot_water_entity": "Hot water tap sensor (optional)"
+            }
+          },
+          "meldingen": {
+            "name": "Notifications",
+            "data": {
+              "notify_action": "Notification action",
+              "notify_target": "Notification target",
+              "notify_night_leak": "Notify on night leak",
+              "notify_abnormal": "Notify on abnormal usage",
+              "notify_toilet": "Notify on toilet leak",
+              "notify_health": "Notify when meter is unavailable"
+            },
+            "data_description": {
+              "notify_target": "E.g. a WhatsApp group id, or a notify entity when the action is notify.send_message."
+            }
+          },
+          "verbruik": {
+            "name": "Daily usage",
+            "data": {
+              "alarm_percentage": "Alarm threshold above average",
+              "alarm_days": "Days above threshold before alarm",
+              "reference_days": "Days in rolling average",
+              "check_time": "Daily check time"
+            }
+          },
+          "lekkage": {
+            "name": "Leak detection",
+            "data": {
+              "night_start": "Night watch start",
+              "night_end": "Night watch end",
+              "flow_window": "Water counts as running for",
+              "leak_duration": "Continuous flow before leak",
+              "health_grace": "Meter unavailable before alarm"
+            },
+            "data_description": {
+              "flow_window": "Time after the last meter increase that water still counts as running. For a 1 L/pulse meter that updates once a minute, 15 min detects leaks from ~0.07 L/min."
+            }
+          },
+          "tapbeurten": {
+            "name": "Sessions",
+            "data": {
+              "gap_tolerance": "Gap tolerance within a session",
+              "min_session_volume": "Minimum session volume"
+            },
+            "data_description": {
+              "gap_tolerance": "Must be longer than the update interval of your meter."
+            }
+          },
+          "toilet": {
+            "name": "Leaking toilet",
+            "data": {
+              "toilet_enabled": "Detect leaking toilet",
+              "toilet_only_night": "Only during night watch",
+              "toilet_min_volume": "Minimum refill",
+              "toilet_max_volume": "Maximum refill",
+              "toilet_tolerance": "Similarity tolerance",
+              "toilet_repeat": "Similar refills to trigger",
+              "toilet_window": "Within",
+              "toilet_clear": "Clear after no refills for"
+            },
+            "data_description": {
+              "toilet_only_night": "Recommended for meters with 1 L resolution: during the day hand washing looks the same."
+            }
+          },
+          "hoofdkraan": {
+            "name": "Shut-off valve",
+            "data": {
+              "valve_entity": "Main shut-off valve (optional)",
+              "valve_on_leak": "Close valve on night leak",
+              "valve_on_toilet": "Close valve on toilet leak"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_action": "Use the format domain.action, e.g. whatsapp.send_message"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "usage_today": {
+        "name": "Usage today"
+      },
+      "usage_week": {
+        "name": "Usage this week"
+      },
+      "usage_month": {
+        "name": "Usage this month"
+      },
+      "usage_year": {
+        "name": "Usage this year"
+      },
+      "usage_yesterday": {
+        "name": "Usage yesterday"
+      },
+      "average": {
+        "name": "Rolling average"
+      },
+      "threshold": {
+        "name": "Alarm threshold"
+      },
+      "days_above_threshold": {
+        "name": "Days above threshold"
+      },
+      "continuous_flow": {
+        "name": "Continuous flow"
+      },
+      "current_session": {
+        "name": "Current session"
+      },
+      "last_session": {
+        "name": "Last session"
+      },
+      "last_session_duration": {
+        "name": "Last session duration"
+      },
+      "last_session_flow": {
+        "name": "Last session average flow"
+      },
+      "last_session_hot_water": {
+        "name": "Last session hot water"
+      },
+      "sessions_today": {
+        "name": "Sessions today"
+      },
+      "last_flow": {
+        "name": "Last flow"
+      }
+    },
+    "binary_sensor": {
+      "water_running": {
+        "name": "Water running"
+      },
+      "leak": {
+        "name": "Leak"
+      },
+      "abnormal_usage": {
+        "name": "Abnormal usage"
+      },
+      "toilet_leak": {
+        "name": "Leaking toilet"
+      },
+      "meter_ok": {
+        "name": "Meter reachable"
+      },
+      "night_window": {
+        "name": "Night watch"
+      }
+    },
+    "button": {
+      "test_notification": {
+        "name": "Send test notification"
+      },
+      "reset_alarm": {
+        "name": "Reset alarms"
+      },
+      "refresh_statistics": {
+        "name": "Refresh statistics"
+      }
+    },
+    "switch": {
+      "leak_test": {
+        "name": "Leak test"
+      }
+    }
+  }
+}

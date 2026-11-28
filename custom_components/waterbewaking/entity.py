@@ -1,4 +1,4 @@
-"""Base entity for Water Monitor."""
+"""Base entity for Waterbewaking."""
 
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ class WaterMonitorEntity(Entity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
-            manufacturer="Water Monitor",
+            manufacturer="Waterbewaking",
             model="Waterverbruik en lekbewaking",
             entry_type=DeviceEntryType.SERVICE,
         )
         # Predictable entity ids, independent of UI language
-        self.entity_id = f"{platform}.water_monitor_{description.key}"
+        self.entity_id = f"{platform}.waterbewaking_{description.key}"
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self.monitor.async_add_listener(self.async_write_ha_state))

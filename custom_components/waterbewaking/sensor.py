@@ -1,4 +1,4 @@
-"""Sensors for Water Monitor."""
+"""Sensors for Waterbewaking."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfTime, UnitOfVolume
+from homeassistant.const import PERCENTAGE, UnitOfTime, UnitOfVolume, UnitOfVolumeFlowRate
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -91,11 +91,65 @@ SENSORS: tuple[WaterSensorDescription, ...] = (
         attrs_fn=lambda m: {"leak_after_minutes": m.leak_duration.total_seconds() / 60},
     ),
     WaterSensorDescription(
+        key="current_session",
+        translation_key="current_session",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        value_fn=lambda m: m.current_session_volume(),
+        attrs_fn=lambda m: {
+            "active": m.session is not None,
+            "duration_s": m.current_session_duration(),
+            "started": m.session["start"].isoformat() if m.session else None,
+        },
+    ),
+    WaterSensorDescription(
+        key="last_session",
+        translation_key="last_session",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        value_fn=lambda m: m.last_session["volume"] if m.last_session else None,
+        attrs_fn=lambda m: {**(m.last_session or {}), "recent": m.sessions[-10:][::-1]},
+    ),
+    WaterSensorDescription(
+        key="last_session_duration",
+        translation_key="last_session_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=1,
+        value_fn=lambda m: m.last_session["duration"] if m.last_session else None,
+    ),
+    WaterSensorDescription(
+        key="last_session_flow",
+        translation_key="last_session_flow",
+        device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
+        native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
+        suggested_display_precision=1,
+        value_fn=lambda m: m.last_session["avg_flow"] if m.last_session else None,
+    ),
+    WaterSensorDescription(
+        key="sessions_today",
+        translation_key="sessions_today",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda m: len(m.sessions_today()),
+        attrs_fn=lambda m: {"volume_l": round(sum(s["volume"] for s in m.sessions_today()), 1)},
+    ),
+    WaterSensorDescription(
         key="last_flow",
         translation_key="last_flow",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda m: m.last_flow,
     ),
+)
+
+HOT_WATER_SENSOR = WaterSensorDescription(
+    key="last_session_hot_water",
+    translation_key="last_session_hot_water",
+    native_unit_of_measurement=PERCENTAGE,
+    suggested_display_precision=0,
+    value_fn=lambda m: m.last_session.get("hot_water_pct") if m.last_session else None,
 )
 
 
@@ -105,7 +159,10 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     monitor = entry.runtime_data
-    async_add_entities(WaterSensor(monitor, d) for d in SENSORS)
+    entities = [WaterSensor(monitor, d) for d in SENSORS]
+    if monitor.hot_water_entity:
+        entities.append(WaterSensor(monitor, HOT_WATER_SENSOR))
+    async_add_entities(entities)
 
 
 class WaterSensor(WaterMonitorEntity, SensorEntity):

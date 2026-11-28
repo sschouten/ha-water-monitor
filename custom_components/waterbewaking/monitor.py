@@ -1,0 +1,861 @@
+"""Core logic for Waterbewaking."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
+import logging
+from typing import Any
+
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import statistics_during_period
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+    async_track_time_interval,
+)
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import VolumeConverter
+
+from .const import (
+    CONF_ALARM_DAYS,
+    CONF_ALARM_PERCENTAGE,
+    CONF_CHECK_TIME,
+    CONF_FLOW_ENTITY,
+    CONF_FLOW_WINDOW,
+    CONF_GAP_TOLERANCE,
+    CONF_HEALTH_GRACE,
+    CONF_HOT_WATER_ENTITY,
+    CONF_LEAK_DURATION,
+    CONF_METER_ENTITY,
+    CONF_MIN_SESSION_VOLUME,
+    CONF_NIGHT_END,
+    CONF_NIGHT_START,
+    CONF_NOTIFY_ABNORMAL,
+    CONF_NOTIFY_ACTION,
+    CONF_NOTIFY_HEALTH,
+    CONF_NOTIFY_NIGHT_LEAK,
+    CONF_NOTIFY_TARGET,
+    CONF_NOTIFY_TOILET,
+    CONF_REFERENCE_DAYS,
+    CONF_TOILET_CLEAR,
+    CONF_TOILET_ENABLED,
+    CONF_TOILET_MAX_VOLUME,
+    CONF_TOILET_MIN_VOLUME,
+    CONF_TOILET_ONLY_NIGHT,
+    CONF_TOILET_REPEAT,
+    CONF_TOILET_TOLERANCE,
+    CONF_TOILET_WINDOW,
+    CONF_VALVE_ENTITY,
+    CONF_VALVE_ON_LEAK,
+    CONF_VALVE_ON_TOILET,
+    DEFAULTS,
+    DOMAIN,
+    EVENT_ALERT,
+    MAX_SESSIONS_KEPT,
+    STORAGE_VERSION,
+    TEST_DURATION_MINUTES,
+    TICK_SECONDS,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+PERIODS = ("day", "week", "month", "year")
+BAD_STATES = (STATE_UNKNOWN, STATE_UNAVAILABLE, None, "")
+
+
+def _parse_time(value: str) -> time:
+    parsed = dt_util.parse_time(value)
+    if parsed is None:
+        raise ValueError(f"Invalid time: {value}")
+    return parsed
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _dt(value: str | None) -> datetime | None:
+    return dt_util.parse_datetime(value) if value else None
+
+
+def period_key(period: str, moment: datetime) -> str:
+    """Return a key identifying the period that contains moment (local time)."""
+    local = dt_util.as_local(moment)
+    if period == "day":
+        return local.date().isoformat()
+    if period == "week":
+        iso = local.isocalendar()
+        return f"{iso.year}-W{iso.week:02d}"
+    if period == "month":
+        return f"{local.year}-{local.month:02d}"
+    return str(local.year)
+
+
+def period_start(period: str, moment: datetime) -> datetime:
+    """Return the local start of the period that contains moment."""
+    local = dt_util.as_local(moment).date()
+    if period == "week":
+        local = local - timedelta(days=local.weekday())
+    elif period == "month":
+        local = local.replace(day=1)
+    elif period == "year":
+        local = local.replace(month=1, day=1)
+    return dt_util.start_of_local_day(local)
+
+
+def in_window(now_time: time, start: time, end: time) -> bool:
+    """Return True if now_time lies in [start, end), also across midnight."""
+    if start == end:
+        return False
+    if start < end:
+        return start <= now_time < end
+    return now_time >= start or now_time < end
+
+
+class WaterMonitor:
+    """Tracks usage, sessions, averages and leaks for one water meter."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+        )
+        self._listeners: list[Callable[[], None]] = []
+        self._unsubs: list[Callable[[], None]] = []
+
+        # Live values
+        self.reading: float | None = None
+        self.meter_ok: bool = False
+        self.meter_bad_since: datetime | None = None
+        self.flow_on: bool = False
+        self.flow_value: float | None = None
+        self.hot_on: bool = False
+        self.last_flow: datetime | None = None
+        self.flow_since: datetime | None = None
+        self.session: dict[str, Any] | None = None
+        self.test_until: datetime | None = None
+
+        # Persisted values
+        self.period_starts: dict[str, dict[str, Any]] = {}
+        self.streak: int = 0
+        self.streak_notified: bool = False
+        self.last_check: str | None = None
+        self.night_notified: str | None = None
+        self.sessions: list[dict[str, Any]] = []
+        self.toilet_events: list[dict[str, Any]] = []
+        self.toilet_since: datetime | None = None
+        self.health_notified: bool = False
+        self.valve_closed_by: str | None = None
+
+        # Daily statistics
+        self.yesterday: float | None = None
+        self.average: float | None = None
+        self.threshold: float | None = None
+        self.reference: list[float] = []
+        self.history: list[dict[str, Any]] = []
+
+    # ------------------------------------------------------------------ config
+    @property
+    def options(self) -> dict[str, Any]:
+        return {**DEFAULTS, **self.entry.data, **self.entry.options}
+
+    def opt(self, key: str) -> Any:
+        return self.options.get(key, DEFAULTS.get(key))
+
+    def _num(self, key: str) -> float:
+        return float(self.opt(key))
+
+    def _minutes(self, key: str) -> timedelta:
+        return timedelta(minutes=self._num(key))
+
+    def _entity(self, key: str) -> str | None:
+        value = self.opt(key)
+        return value or None
+
+    @property
+    def meter_entity(self) -> str:
+        return self.options[CONF_METER_ENTITY]
+
+    @property
+    def flow_entity(self) -> str | None:
+        return self._entity(CONF_FLOW_ENTITY)
+
+    @property
+    def hot_water_entity(self) -> str | None:
+        return self._entity(CONF_HOT_WATER_ENTITY)
+
+    @property
+    def valve_entity(self) -> str | None:
+        return self._entity(CONF_VALVE_ENTITY)
+
+    @property
+    def alarm_percentage(self) -> float:
+        return self._num(CONF_ALARM_PERCENTAGE)
+
+    @property
+    def alarm_days(self) -> int:
+        return int(self._num(CONF_ALARM_DAYS))
+
+    @property
+    def reference_days(self) -> int:
+        return int(self._num(CONF_REFERENCE_DAYS))
+
+    @property
+    def flow_window(self) -> timedelta:
+        return self._minutes(CONF_FLOW_WINDOW)
+
+    @property
+    def leak_duration(self) -> timedelta:
+        return self._minutes(CONF_LEAK_DURATION)
+
+    @property
+    def gap_tolerance(self) -> timedelta:
+        return timedelta(seconds=self._num(CONF_GAP_TOLERANCE))
+
+    @property
+    def night_start(self) -> time:
+        return _parse_time(self.opt(CONF_NIGHT_START))
+
+    @property
+    def night_end(self) -> time:
+        return _parse_time(self.opt(CONF_NIGHT_END))
+
+    # ------------------------------------------------------------- listeners
+    @callback
+    def async_add_listener(self, update: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(update)
+
+        @callback
+        def remove() -> None:
+            self._listeners.remove(update)
+
+        return remove
+
+    @callback
+    def _notify_listeners(self) -> None:
+        for update in list(self._listeners):
+            update()
+
+    # ------------------------------------------------------------- lifecycle
+    async def async_start(self) -> None:
+        stored = await self._store.async_load() or {}
+        self.period_starts = stored.get("period_starts", {})
+        self.streak = int(stored.get("streak", 0))
+        self.streak_notified = bool(stored.get("streak_notified", False))
+        self.last_check = stored.get("last_check")
+        self.night_notified = stored.get("night_notified")
+        self.last_flow = _dt(stored.get("last_flow"))
+        self.flow_since = _dt(stored.get("flow_since"))
+        self.sessions = stored.get("sessions", [])
+        self.toilet_events = stored.get("toilet_events", [])
+        self.toilet_since = _dt(stored.get("toilet_since"))
+        self.health_notified = bool(stored.get("health_notified", False))
+        self.valve_closed_by = stored.get("valve_closed_by")
+
+        now = dt_util.utcnow()
+        self._read_meter_state(self.hass.states.get(self.meter_entity), now)
+        if self.flow_entity:
+            self._read_flow_state(self.hass.states.get(self.flow_entity))
+        if self.hot_water_entity:
+            hot = self.hass.states.get(self.hot_water_entity)
+            self.hot_on = hot is not None and hot.state == STATE_ON
+
+        self._unsubs.append(
+            async_track_state_change_event(
+                self.hass, [self.meter_entity], self._handle_meter_event
+            )
+        )
+        if self.flow_entity:
+            self._unsubs.append(
+                async_track_state_change_event(
+                    self.hass, [self.flow_entity], self._handle_flow_event
+                )
+            )
+        if self.hot_water_entity:
+            self._unsubs.append(
+                async_track_state_change_event(
+                    self.hass, [self.hot_water_entity], self._handle_hot_event
+                )
+            )
+        self._unsubs.append(
+            async_track_time_interval(
+                self.hass, self._handle_tick, timedelta(seconds=TICK_SECONDS)
+            )
+        )
+        check = _parse_time(self.opt(CONF_CHECK_TIME))
+        self._unsubs.append(
+            async_track_time_change(
+                self.hass,
+                self._handle_daily_check,
+                hour=check.hour,
+                minute=check.minute,
+                second=check.second,
+            )
+        )
+
+        if self.reading is not None and not self.period_starts:
+            await self._async_init_period_starts()
+
+        await self.async_daily_check(evaluate=False)
+        self._handle_tick(now)
+
+    async def async_stop(self) -> None:
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        await self._async_save()
+
+    async def _async_save(self) -> None:
+        await self._store.async_save(
+            {
+                "period_starts": self.period_starts,
+                "streak": self.streak,
+                "streak_notified": self.streak_notified,
+                "last_check": self.last_check,
+                "night_notified": self.night_notified,
+                "last_flow": _iso(self.last_flow),
+                "flow_since": _iso(self.flow_since),
+                "sessions": self.sessions[-MAX_SESSIONS_KEPT:],
+                "toilet_events": self.toilet_events,
+                "toilet_since": _iso(self.toilet_since),
+                "health_notified": self.health_notified,
+                "valve_closed_by": self.valve_closed_by,
+            }
+        )
+
+    @callback
+    def _schedule_save(self) -> None:
+        self.hass.async_create_task(self._async_save())
+
+    # ------------------------------------------------------------ meter data
+    def _read_meter_state(self, state: State | None, now: datetime) -> float | None:
+        if state is None or state.state in BAD_STATES:
+            self._set_meter_ok(False, now)
+            return None
+        try:
+            value = float(state.state)
+        except ValueError:
+            self._set_meter_ok(False, now)
+            return None
+        unit = state.attributes.get("unit_of_measurement")
+        if unit and unit != "m³":
+            try:
+                value = VolumeConverter.convert(value, unit, "m³")
+            except Exception:  # noqa: BLE001 - unknown unit, keep raw value
+                _LOGGER.warning("Unknown unit %s on %s", unit, self.meter_entity)
+        self.reading = value
+        self._set_meter_ok(True, now)
+        return value
+
+    def _set_meter_ok(self, ok: bool, now: datetime) -> None:
+        if ok:
+            self.meter_bad_since = None
+        elif self.meter_ok or self.meter_bad_since is None:
+            self.meter_bad_since = now
+        self.meter_ok = ok
+
+    def _read_flow_state(self, state: State | None) -> None:
+        try:
+            self.flow_value = float(state.state) if state else None
+        except ValueError:
+            self.flow_value = None
+        self.flow_on = (self.flow_value or 0) > 0
+
+    @callback
+    def _handle_meter_event(self, event: Event[EventStateChangedData]) -> None:
+        now = dt_util.utcnow()
+        old = self.reading
+        new = self._read_meter_state(event.data["new_state"], now)
+        if new is None:
+            self._notify_listeners()
+            return
+        if old is not None and new > old:
+            self._mark_flow(now)
+            if self.session is None:
+                self._start_session(now, old)
+            self.session["last_activity"] = now
+        elif old is not None and new < old:
+            _LOGGER.info(
+                "Meter %s went down (%s -> %s), restarting periods", self.meter_entity, old, new
+            )
+            self.period_starts = {}
+            self.session = None
+        self._rollover(now)
+        self._notify_listeners()
+
+    @callback
+    def _handle_flow_event(self, event: Event[EventStateChangedData]) -> None:
+        now = dt_util.utcnow()
+        self._account(now)
+        self._read_flow_state(event.data["new_state"])
+        if self.flow_on:
+            if self.session is None and self.reading is not None:
+                self._start_session(now, self.reading)
+            if self.session is not None:
+                self.session["last_activity"] = now
+        elif self.session is not None:
+            self.session["last_activity"] = now
+        self._notify_listeners()
+
+    @callback
+    def _handle_hot_event(self, event: Event[EventStateChangedData]) -> None:
+        self._account(dt_util.utcnow())
+        new = event.data["new_state"]
+        self.hot_on = new is not None and new.state == STATE_ON
+
+    def _mark_flow(self, now: datetime) -> None:
+        if not self.flow_recent(now):
+            self.flow_since = now
+        self.last_flow = now
+
+    # --------------------------------------------------------------- periods
+    async def _async_init_period_starts(self) -> None:
+        """Derive the current period usage from recorder statistics on first start."""
+        now = dt_util.utcnow()
+        usage: dict[str, float] = dict.fromkeys(PERIODS, 0.0)
+        try:
+            stats = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period,
+                self.hass,
+                dt_util.as_utc(period_start("year", now)),
+                None,
+                {self.meter_entity},
+                "day",
+                {"volume": "m³"},
+                {"change"},
+            )
+            for row in stats.get(self.meter_entity, []):
+                change = row.get("change")
+                if change is None:
+                    continue
+                start = dt_util.utc_from_timestamp(row["start"])
+                for period in PERIODS:
+                    if start >= dt_util.as_utc(period_start(period, now)):
+                        usage[period] += change
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Could not read statistics for %s, starting periods at 0", self.meter_entity)
+            usage = dict.fromkeys(PERIODS, 0.0)
+        for period in PERIODS:
+            self.period_starts[period] = {
+                "key": period_key(period, now),
+                "value": round((self.reading or 0) - usage[period], 6),
+            }
+        await self._async_save()
+
+    def _rollover(self, now: datetime) -> None:
+        if self.reading is None:
+            return
+        changed = False
+        for period in PERIODS:
+            key = period_key(period, now)
+            current = self.period_starts.get(period)
+            if current is None or current.get("key") != key:
+                self.period_starts[period] = {"key": key, "value": self.reading}
+                changed = True
+        if changed:
+            self._schedule_save()
+
+    def usage(self, period: str) -> float | None:
+        start = self.period_starts.get(period)
+        if self.reading is None or start is None:
+            return None
+        return round(max(self.reading - start["value"], 0.0), 4)
+
+    # -------------------------------------------------------------- sessions
+    def _start_session(self, now: datetime, start_reading: float) -> None:
+        self.session = {
+            "start": now,
+            "start_reading": start_reading,
+            "last_activity": now,
+            "accounted": now,
+            "active_s": 0.0,
+            "hot_s": 0.0,
+        }
+
+    def _account(self, now: datetime) -> None:
+        """Add elapsed active (and hot water) time to the open session."""
+        s = self.session
+        if s is None:
+            return
+        elapsed = (now - s["accounted"]).total_seconds()
+        s["accounted"] = now
+        if elapsed <= 0:
+            return
+        if self.flow_entity:
+            active = self.flow_on
+        else:
+            active = (now - s["last_activity"]) <= timedelta(seconds=90)
+        if active:
+            s["active_s"] += elapsed
+            if self.hot_on:
+                s["hot_s"] += elapsed
+
+    def current_session_volume(self) -> float:
+        if self.session is None or self.reading is None:
+            return 0.0
+        return round(max(self.reading - self.session["start_reading"], 0.0) * 1000, 1)
+
+    def current_session_duration(self) -> float:
+        return round(self.session["active_s"], 0) if self.session else 0.0
+
+    @property
+    def last_session(self) -> dict[str, Any] | None:
+        return self.sessions[-1] if self.sessions else None
+
+    def sessions_today(self) -> list[dict[str, Any]]:
+        today = dt_util.now().date()
+        return [
+            s for s in self.sessions
+            if (end := _dt(s["end"])) is not None and dt_util.as_local(end).date() == today
+        ]
+
+    def _finish_session(self, now: datetime) -> None:
+        s = self.session
+        self.session = None
+        if s is None or self.reading is None:
+            return
+        volume = round(max(self.reading - s["start_reading"], 0.0) * 1000, 1)
+        if volume < self._num(CONF_MIN_SESSION_VOLUME):
+            return
+        duration = max(s["active_s"], 1.0)
+        if not self.flow_entity:
+            # Pulse meters without a flow sensor: use first to last activity, at least 1 min
+            duration = max((s["last_activity"] - s["start"]).total_seconds(), 60.0)
+        record = {
+            "start": _iso(s["start"]),
+            "end": _iso(s["last_activity"]),
+            "volume": volume,
+            "duration": round(duration),
+            "avg_flow": round(volume / (duration / 60), 2),
+            "hot_water_pct": round(100 * s["hot_s"] / duration, 1) if self.hot_water_entity else None,
+        }
+        self.sessions.append(record)
+        self.sessions = self.sessions[-MAX_SESSIONS_KEPT:]
+        self.hass.bus.async_fire(f"{DOMAIN}_session", {**record, "entry_id": self.entry.entry_id})
+        self._toilet_check(now, record)
+        self._schedule_save()
+
+    # ---------------------------------------------------------------- toilet
+    @property
+    def toilet_leak(self) -> bool:
+        return self.toilet_since is not None
+
+    def _toilet_check(self, now: datetime, record: dict[str, Any]) -> None:
+        if not self.opt(CONF_TOILET_ENABLED):
+            return
+        vol = record["volume"]
+        if not self._num(CONF_TOILET_MIN_VOLUME) <= vol <= self._num(CONF_TOILET_MAX_VOLUME):
+            return
+        if self.opt(CONF_TOILET_ONLY_NIGHT) and not self.in_night(now):
+            return
+        window_start = now - self._minutes(CONF_TOILET_WINDOW)
+        self.toilet_events = [
+            e for e in self.toilet_events if _dt(e["ts"]) and _dt(e["ts"]) >= window_start
+        ]
+        self.toilet_events.append({"ts": _iso(now), "volume": vol})
+        tol = self._num(CONF_TOILET_TOLERANCE)
+        similar = [e for e in self.toilet_events if abs(e["volume"] - vol) <= tol]
+        if len(similar) >= int(self._num(CONF_TOILET_REPEAT)) and not self.toilet_leak:
+            self.toilet_since = now
+            # A continuous leak already alerted tonight covers this: no second message
+            already = self.leak(now) or self.night_notified == self._night_key(now)
+            self.hass.async_create_task(self._async_toilet_alert(similar, notify=not already))
+
+    def _toilet_clear_check(self, now: datetime) -> None:
+        if not self.toilet_leak:
+            return
+        last = max((_dt(e["ts"]) for e in self.toilet_events), default=self.toilet_since)
+        if now - last >= self._minutes(CONF_TOILET_CLEAR):
+            self.toilet_since = None
+            self.toilet_events = []
+            self._schedule_save()
+
+    # ------------------------------------------------------------- flow/leak
+    @property
+    def test_active(self) -> bool:
+        return self.test_until is not None and dt_util.utcnow() < self.test_until
+
+    def flow_recent(self, now: datetime | None = None) -> bool:
+        now = now or dt_util.utcnow()
+        if self.test_active:
+            return True
+        return self.last_flow is not None and now - self.last_flow < self.flow_window
+
+    def continuous_flow(self, now: datetime | None = None) -> timedelta:
+        now = now or dt_util.utcnow()
+        if self.test_active:
+            return self.leak_duration
+        if not self.flow_recent(now) or self.flow_since is None:
+            return timedelta(0)
+        return now - self.flow_since
+
+    def leak(self, now: datetime | None = None) -> bool:
+        return self.continuous_flow(now) >= self.leak_duration
+
+    def in_night(self, now: datetime | None = None) -> bool:
+        local = dt_util.as_local(now or dt_util.utcnow())
+        return in_window(local.time(), self.night_start, self.night_end)
+
+    def _night_key(self, now: datetime) -> str:
+        local = dt_util.as_local(now)
+        night_date: date = local.date()
+        if self.night_start > self.night_end and local.time() < self.night_end:
+            night_date -= timedelta(days=1)
+        return night_date.isoformat()
+
+    # ---------------------------------------------------------------- health
+    @property
+    def health_ok(self) -> bool:
+        return self.meter_ok
+
+    def _health_check(self, now: datetime) -> None:
+        grace = self._minutes(CONF_HEALTH_GRACE)
+        if not self.meter_ok and self.meter_bad_since and now - self.meter_bad_since >= grace:
+            if not self.health_notified:
+                self.health_notified = True
+                self.hass.async_create_task(self._async_health_alert(False))
+        elif self.meter_ok and self.health_notified:
+            self.health_notified = False
+            self.hass.async_create_task(self._async_health_alert(True))
+
+    # ------------------------------------------------------------------ tick
+    @callback
+    def _handle_tick(self, now: datetime) -> None:
+        now = dt_util.utcnow()
+        self._rollover(now)
+        self._account(now)
+        if (
+            self.session is not None
+            and not self.flow_on
+            and now - self.session["last_activity"] >= self.gap_tolerance
+        ):
+            self._finish_session(now)
+        self._toilet_clear_check(now)
+        self._health_check(now)
+        if self.test_until is not None and now >= self.test_until:
+            self.test_until = None
+        if not self.test_active and self.leak(now) and self.in_night(now):
+            key = self._night_key(now)
+            if self.night_notified != key:
+                self.night_notified = key
+                self.hass.async_create_task(self._async_night_alert())
+        self._notify_listeners()
+
+    # ---------------------------------------------------------- daily check
+    @callback
+    def _handle_daily_check(self, now: datetime) -> None:
+        self.hass.async_create_task(self.async_daily_check(evaluate=True))
+
+    async def async_fetch_days(self, days: int) -> list[dict[str, Any]]:
+        """Return completed daily usage for the last `days` days, oldest first."""
+        today = dt_util.start_of_local_day()
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            dt_util.as_utc(today - timedelta(days=days)),
+            dt_util.as_utc(today),
+            {self.meter_entity},
+            "day",
+            {"volume": "m³"},
+            {"change"},
+        )
+        result = []
+        for row in stats.get(self.meter_entity, []):
+            end = dt_util.utc_from_timestamp(row["end"])
+            if end > dt_util.as_utc(today) or row.get("change") is None:
+                continue
+            day = dt_util.as_local(dt_util.utc_from_timestamp(row["start"])).date()
+            result.append({"date": day.isoformat(), "usage": round(row["change"], 4)})
+        return result
+
+    async def async_daily_check(self, evaluate: bool) -> None:
+        """Refresh daily statistics and, once per day, evaluate the alarm streak."""
+        ref_days = self.reference_days
+        try:
+            days = await self.async_fetch_days(max(ref_days + 1, 31))
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not read statistics for %s", self.meter_entity)
+            return
+
+        self.history = days
+        yesterday_date = (dt_util.start_of_local_day() - timedelta(days=1)).date().isoformat()
+        last = days[-1] if days else None
+        self.yesterday = last["usage"] if last and last["date"] == yesterday_date else None
+
+        reference = [d["usage"] for d in days[:-1]][-ref_days:] if self.yesterday is not None else []
+        self.reference = reference
+        if len(reference) == ref_days:
+            self.average = round(sum(reference) / ref_days, 4)
+            self.threshold = round(self.average * (1 + self.alarm_percentage / 100), 4)
+        else:
+            self.average = None
+            self.threshold = None
+
+        today_key = dt_util.now().date().isoformat()
+        if evaluate and self.last_check != today_key:
+            self.last_check = today_key
+            if self.yesterday is not None and self.threshold is not None:
+                if self.yesterday > self.threshold:
+                    self.streak += 1
+                else:
+                    self.streak = 0
+                    self.streak_notified = False
+                if self.streak >= self.alarm_days and not self.streak_notified:
+                    self.streak_notified = True
+                    await self._async_abnormal_alert()
+            await self._async_save()
+
+        self._notify_listeners()
+
+    @property
+    def abnormal(self) -> bool:
+        return self.streak >= self.alarm_days
+
+    # ----------------------------------------------------------------- valve
+    @property
+    def valve_closed(self) -> bool | None:
+        if not self.valve_entity:
+            return None
+        state = self.hass.states.get(self.valve_entity)
+        if state is None or state.state in BAD_STATES:
+            return None
+        return state.state in ("off", "closed", "closing")
+
+    async def _async_close_valve(self, reason: str) -> bool:
+        entity = self.valve_entity
+        if not entity:
+            return False
+        domain = entity.split(".", 1)[0]
+        if domain == "valve":
+            service = ("valve", "close_valve")
+        elif domain in ("switch", "input_boolean"):
+            service = (domain, "turn_off")
+        else:
+            _LOGGER.warning("Unsupported valve entity %s", entity)
+            return False
+        try:
+            await self.hass.services.async_call(
+                service[0], service[1], {"entity_id": entity}, blocking=True
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Closing valve %s failed", entity)
+            return False
+        self.valve_closed_by = reason
+        await self._async_save()
+        return True
+
+    # ---------------------------------------------------------- notifications
+    def _fire(self, kind: str, **data: Any) -> None:
+        self.hass.bus.async_fire(
+            EVENT_ALERT, {"type": kind, "entry_id": self.entry.entry_id, **data}
+        )
+
+    async def _async_night_alert(self) -> None:
+        await self._async_save()
+        minutes = int(self.continuous_flow().total_seconds() // 60)
+        closed = False
+        if self.opt(CONF_VALVE_ON_LEAK):
+            closed = await self._async_close_valve("night_leak")
+        self._fire("night_leak", minutes=minutes, valve_closed=closed)
+        if self.opt(CONF_NOTIFY_NIGHT_LEAK):
+            await self._async_send(
+                f"💧🚨 Er loopt al {minutes} minuten onafgebroken water.\n\n"
+                f"Vandaag verbruikt: {round((self.usage('day') or 0) * 1000)} L\n"
+                f"Meterstand: {(self.reading or 0):.3f} m³\n"
+                + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
+                + "\nControleer leidingen, kranen, toilet en apparaten."
+            )
+
+    async def _async_toilet_alert(self, similar: list[dict[str, Any]], notify: bool = True) -> None:
+        await self._async_save()
+        volumes = ", ".join(f"{e['volume']:g}" for e in similar)
+        closed = False
+        if self.opt(CONF_VALVE_ON_TOILET):
+            closed = await self._async_close_valve("toilet")
+        self._fire("toilet_leak", count=len(similar), volumes=[e["volume"] for e in similar],
+                   valve_closed=closed)
+        if notify and self.opt(CONF_NOTIFY_TOILET):
+            await self._async_send(
+                f"🚽💧 Mogelijk lekkend toilet: {len(similar)} gelijke kleine bijvullingen "
+                f"binnen {int(self._num(CONF_TOILET_WINDOW))} minuten ({volumes} L).\n"
+                + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
+                + "\nControleer de vlotter en de spoelklep."
+            )
+
+    async def _async_abnormal_alert(self) -> None:
+        self._fire("abnormal_usage", days=self.streak, yesterday=self.yesterday,
+                   threshold=self.threshold)
+        if self.opt(CONF_NOTIFY_ABNORMAL):
+            await self._async_send(
+                f"💧⚠️ Waterverbruik al {self.streak} dagen achter elkaar boven de alarmdrempel.\n\n"
+                f"Gisteren: {self.yesterday:.3f} m³\n"
+                f"Drempel: {self.threshold:.3f} m³\n"
+                f"Gemiddelde {self.reference_days} dagen: {self.average:.3f} m³\n\n"
+                "Controleer op onnodig verbruik of een lekkage."
+            )
+
+    async def _async_health_alert(self, recovered: bool) -> None:
+        await self._async_save()
+        self._fire("meter_recovered" if recovered else "meter_unavailable")
+        if self.opt(CONF_NOTIFY_HEALTH):
+            if recovered:
+                await self._async_send("✅ Watermeter is weer bereikbaar, lekbewaking werkt weer.")
+            else:
+                await self._async_send(
+                    f"📡⚠️ Watermeter ({self.meter_entity}) is al "
+                    f"{int(self._num(CONF_HEALTH_GRACE))} minuten niet bereikbaar. "
+                    "Lekbewaking werkt niet tot de meter terug is."
+                )
+
+    async def _async_send(self, message: str) -> None:
+        action = (self.opt(CONF_NOTIFY_ACTION) or "").strip()
+        target = (self.opt(CONF_NOTIFY_TARGET) or "").strip()
+        if not action or "." not in action:
+            return
+        domain, service = action.split(".", 1)
+        data: dict[str, Any] = {"message": message}
+        service_target: dict[str, Any] | None = None
+        if target:
+            if action == "notify.send_message":
+                service_target = {"entity_id": target}
+            else:
+                data["target"] = target
+        try:
+            await self.hass.services.async_call(
+                domain, service, data, target=service_target, blocking=False
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Sending notification via %s failed", action)
+
+    # ----------------------------------------------------------------- actions
+    async def async_send_test(self) -> None:
+        await self._async_send("💧 Testmelding van Waterbewaking.")
+
+    async def async_reset_streak(self) -> None:
+        self.streak = 0
+        self.streak_notified = False
+        self.toilet_since = None
+        self.toilet_events = []
+        self.valve_closed_by = None
+        await self._async_save()
+        self._notify_listeners()
+
+    async def async_start_leak_test(self) -> None:
+        """Simulate a leak for a few minutes and send the alert, without closing the valve."""
+        self.test_until = dt_util.utcnow() + timedelta(minutes=TEST_DURATION_MINUTES)
+        self._fire("leak_test")
+        await self._async_send(
+            "🧪💧 TEST lekalarm: zo ziet een melding van onafgebroken stroming eruit. "
+            f"De lek-sensor staat {TEST_DURATION_MINUTES} minuten aan; de hoofdkraan wordt niet bediend."
+        )
+        self._notify_listeners()
+
+    async def async_stop_leak_test(self) -> None:
+        self.test_until = None
+        self._notify_listeners()

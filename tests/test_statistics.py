@@ -11,7 +11,7 @@ from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from custom_components.water_monitor.const import DOMAIN
+from custom_components.waterbewaking.const import DOMAIN
 
 METER = "sensor.watermeter_stand"
 ATTRS = {"unit_of_measurement": "m³", "device_class": "water", "state_class": "total_increasing"}
@@ -50,8 +50,8 @@ async def test_real_statistics(recorder_mock, hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert float(hass.states.get("sensor.water_monitor_usage_yesterday").state) == pytest.approx(0.6, abs=0.001)
-    assert float(hass.states.get("sensor.water_monitor_average").state) == pytest.approx(0.4, abs=0.001)
-    assert float(hass.states.get("sensor.water_monitor_threshold").state) == pytest.approx(0.5, abs=0.001)
+    assert float(hass.states.get("sensor.waterbewaking_usage_yesterday").state) == pytest.approx(0.6, abs=0.001)
+    assert float(hass.states.get("sensor.waterbewaking_average").state) == pytest.approx(0.4, abs=0.001)
+    assert float(hass.states.get("sensor.waterbewaking_threshold").state) == pytest.approx(0.5, abs=0.001)
     # Month usage derived from statistics on first start (> 0 unless today is the 1st)
-    assert hass.states.get("sensor.water_monitor_usage_year").state not in ("unknown", "unavailable")
+    assert hass.states.get("sensor.waterbewaking_usage_year").state not in ("unknown", "unavailable")

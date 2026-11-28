@@ -1,0 +1,204 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Waterbewaking",
+        "description": "Kies de watermeter-sensor (meterstand). Een stromingssensor maakt de duur van tapbeurten nauwkeuriger; een warmwatersensor voegt het % warm water per tapbeurt toe.",
+        "data": {
+          "name": "Naam",
+          "meter_entity": "Watermeter (meterstand)",
+          "flow_entity": "Stromingssensor (optioneel)",
+          "hot_water_entity": "Warmwater-tapsensor (optioneel)",
+          "notify_action": "Meldingsactie",
+          "notify_target": "Meldingsdoel"
+        },
+        "data_description": {
+          "notify_target": "Bijv. een WhatsApp-groeps-id, of een notify-entiteit bij notify.send_message."
+        }
+      }
+    },
+    "error": {
+      "invalid_action": "Gebruik het formaat domein.actie, bijv. whatsapp.send_message"
+    },
+    "abort": {
+      "already_configured": "Deze meter wordt al bewaakt"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instellingen Waterbewaking",
+        "sections": {
+          "bronnen": {
+            "name": "Bronnen",
+            "data": {
+              "flow_entity": "Stromingssensor (optioneel)",
+              "hot_water_entity": "Warmwater-tapsensor (optioneel)"
+            }
+          },
+          "meldingen": {
+            "name": "Meldingen",
+            "data": {
+              "notify_action": "Meldingsactie",
+              "notify_target": "Meldingsdoel",
+              "notify_night_leak": "Melden bij nachtelijke lekkage",
+              "notify_abnormal": "Melden bij afwijkend verbruik",
+              "notify_toilet": "Melden bij lekkend toilet",
+              "notify_health": "Melden als de meter onbereikbaar is"
+            },
+            "data_description": {
+              "notify_target": "Bijv. een WhatsApp-groeps-id, of een notify-entiteit bij notify.send_message."
+            }
+          },
+          "verbruik": {
+            "name": "Dagverbruik",
+            "data": {
+              "alarm_percentage": "Alarmdrempel boven gemiddelde",
+              "alarm_days": "Dagen boven drempel voor alarm",
+              "reference_days": "Dagen in voortschrijdend gemiddelde",
+              "check_time": "Tijd dagelijkse controle"
+            }
+          },
+          "lekkage": {
+            "name": "Lekdetectie",
+            "data": {
+              "night_start": "Start nachtbewaking",
+              "night_end": "Einde nachtbewaking",
+              "flow_window": "Water telt als lopend gedurende",
+              "leak_duration": "Onafgebroken stroming voor lek",
+              "health_grace": "Meter onbereikbaar voor alarm"
+            },
+            "data_description": {
+              "flow_window": "Tijd na de laatste stijging van de meterstand dat water nog als lopend telt. Bij 1 L per puls en een update per minuut ziet 15 min lekken vanaf ~0,07 L/min."
+            }
+          },
+          "tapbeurten": {
+            "name": "Tapbeurten",
+            "data": {
+              "gap_tolerance": "Pauze binnen één tapbeurt",
+              "min_session_volume": "Minimale tapbeurt"
+            },
+            "data_description": {
+              "gap_tolerance": "Moet langer zijn dan het update-interval van je meter."
+            }
+          },
+          "toilet": {
+            "name": "Lekkend toilet",
+            "data": {
+              "toilet_enabled": "Lekkend toilet detecteren",
+              "toilet_only_night": "Alleen tijdens nachtbewaking",
+              "toilet_min_volume": "Minimale bijvulling",
+              "toilet_max_volume": "Maximale bijvulling",
+              "toilet_tolerance": "Marge voor 'gelijk'",
+              "toilet_repeat": "Aantal gelijke bijvullingen voor alarm",
+              "toilet_window": "Binnen",
+              "toilet_clear": "Wissen na geen bijvullingen gedurende"
+            },
+            "data_description": {
+              "toilet_only_night": "Aanbevolen bij meters met 1 L resolutie: overdag lijkt handen wassen hetzelfde."
+            }
+          },
+          "hoofdkraan": {
+            "name": "Hoofdkraan",
+            "data": {
+              "valve_entity": "Hoofdkraan (optioneel)",
+              "valve_on_leak": "Hoofdkraan dicht bij nachtelijk lek",
+              "valve_on_toilet": "Hoofdkraan dicht bij lekkend toilet"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_action": "Gebruik het formaat domein.actie, bijv. whatsapp.send_message"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "usage_today": {
+        "name": "Verbruik vandaag"
+      },
+      "usage_week": {
+        "name": "Verbruik deze week"
+      },
+      "usage_month": {
+        "name": "Verbruik deze maand"
+      },
+      "usage_year": {
+        "name": "Verbruik dit jaar"
+      },
+      "usage_yesterday": {
+        "name": "Verbruik gisteren"
+      },
+      "average": {
+        "name": "Voortschrijdend gemiddelde"
+      },
+      "threshold": {
+        "name": "Alarmdrempel"
+      },
+      "days_above_threshold": {
+        "name": "Dagen boven drempel"
+      },
+      "continuous_flow": {
+        "name": "Onafgebroken stroming"
+      },
+      "current_session": {
+        "name": "Huidige tapbeurt"
+      },
+      "last_session": {
+        "name": "Laatste tapbeurt"
+      },
+      "last_session_duration": {
+        "name": "Duur laatste tapbeurt"
+      },
+      "last_session_flow": {
+        "name": "Gem. stroming laatste tapbeurt"
+      },
+      "last_session_hot_water": {
+        "name": "Warm water laatste tapbeurt"
+      },
+      "sessions_today": {
+        "name": "Tapbeurten vandaag"
+      },
+      "last_flow": {
+        "name": "Laatste stroming"
+      }
+    },
+    "binary_sensor": {
+      "water_running": {
+        "name": "Water loopt"
+      },
+      "leak": {
+        "name": "Lekkage"
+      },
+      "abnormal_usage": {
+        "name": "Afwijkend verbruik"
+      },
+      "toilet_leak": {
+        "name": "Lekkend toilet"
+      },
+      "meter_ok": {
+        "name": "Meter bereikbaar"
+      },
+      "night_window": {
+        "name": "Nachtbewaking"
+      }
+    },
+    "button": {
+      "test_notification": {
+        "name": "Testmelding sturen"
+      },
+      "reset_alarm": {
+        "name": "Alarmen resetten"
+      },
+      "refresh_statistics": {
+        "name": "Statistiek verversen"
+      }
+    },
+    "switch": {
+      "leak_test": {
+        "name": "Lektest"
+      }
+    }
+  }
+}

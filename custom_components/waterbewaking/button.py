@@ -1,4 +1,4 @@
-"""Buttons for Water Monitor."""
+"""Buttons for Waterbewaking."""
 
 from __future__ import annotations
 

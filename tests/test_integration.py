@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import (
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from custom_components.water_monitor.const import DOMAIN
+from custom_components.waterbewaking.const import DOMAIN
 
 METER = "sensor.watermeter_stand"
 ATTRS = {"unit_of_measurement": "m³", "device_class": "water", "state_class": "total_increasing"}
@@ -31,9 +31,9 @@ async def _setup(hass, days, options=None):
     hass.states.async_set(METER, "100.000", ATTRS)
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Water Monitor",
+        title="Waterbewaking",
         data={
-            "name": "Water Monitor",
+            "name": "Waterbewaking",
             "meter_entity": METER,
             "notify_action": "whatsapp.send_message",
             "notify_target": "123@g.us",
@@ -43,10 +43,10 @@ async def _setup(hass, days, options=None):
     )
     entry.add_to_hass(hass)
     with patch(
-        "custom_components.water_monitor.monitor.WaterMonitor.async_fetch_days",
+        "custom_components.waterbewaking.monitor.WaterMonitor.async_fetch_days",
         return_value=days,
     ), patch(
-        "custom_components.water_monitor.monitor.WaterMonitor._async_init_period_starts",
+        "custom_components.waterbewaking.monitor.WaterMonitor._async_init_period_starts",
         autospec=True,
         side_effect=_init_zero,
     ):
@@ -56,7 +56,7 @@ async def _setup(hass, days, options=None):
 
 
 async def _init_zero(self):
-    from custom_components.water_monitor.monitor import PERIODS, period_key
+    from custom_components.waterbewaking.monitor import PERIODS, period_key
 
     now = dt_util.utcnow()
     for p in PERIODS:
@@ -65,22 +65,22 @@ async def _init_zero(self):
 
 async def test_setup_and_statistics(recorder_mock, hass: HomeAssistant) -> None:
     await _setup(hass, _days([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.45]))
-    assert hass.states.get("sensor.water_monitor_usage_yesterday").state == "0.45"
-    assert float(hass.states.get("sensor.water_monitor_average").state) == pytest.approx(0.3)
-    assert float(hass.states.get("sensor.water_monitor_threshold").state) == pytest.approx(0.375)
-    assert hass.states.get("sensor.water_monitor_usage_today").state == "0.0"
-    assert hass.states.get("binary_sensor.water_monitor_leak").state == "off"
+    assert hass.states.get("sensor.waterbewaking_usage_yesterday").state == "0.45"
+    assert float(hass.states.get("sensor.waterbewaking_average").state) == pytest.approx(0.3)
+    assert float(hass.states.get("sensor.waterbewaking_threshold").state) == pytest.approx(0.375)
+    assert hass.states.get("sensor.waterbewaking_usage_today").state == "0.0"
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "off"
 
     hass.states.async_set(METER, "100.012", ATTRS)
     await hass.async_block_till_done()
-    assert float(hass.states.get("sensor.water_monitor_usage_today").state) == pytest.approx(0.012)
-    assert hass.states.get("binary_sensor.water_monitor_water_running").state == "on"
+    assert float(hass.states.get("sensor.waterbewaking_usage_today").state) == pytest.approx(0.012)
+    assert hass.states.get("binary_sensor.waterbewaking_water_running").state == "on"
 
 
 async def test_not_enough_days(recorder_mock, hass: HomeAssistant) -> None:
     await _setup(hass, _days([0.3, 0.3, 0.45]))
-    assert hass.states.get("sensor.water_monitor_average").state == "unknown"
-    assert hass.states.get("sensor.water_monitor_threshold").state == "unknown"
+    assert hass.states.get("sensor.waterbewaking_average").state == "unknown"
+    assert hass.states.get("sensor.waterbewaking_threshold").state == "unknown"
 
 
 async def test_night_leak_notifies_once(
@@ -99,7 +99,7 @@ async def test_night_leak_notifies_once(
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
 
-    assert hass.states.get("binary_sensor.water_monitor_leak").state == "on"
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "on"
     assert len(calls) == 1
     assert calls[0].data["target"] == "123@g.us"
     assert "onafgebroken" in calls[0].data["message"]
@@ -108,8 +108,8 @@ async def test_night_leak_notifies_once(
     freezer.tick(timedelta(minutes=16))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.water_monitor_leak").state == "off"
-    assert hass.states.get("binary_sensor.water_monitor_water_running").state == "off"
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "off"
+    assert hass.states.get("binary_sensor.waterbewaking_water_running").state == "off"
 
     # Second leak the same night: no second message
     for _ in range(35):
@@ -118,7 +118,7 @@ async def test_night_leak_notifies_once(
         hass.states.async_set(METER, f"{value:.3f}", ATTRS)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.water_monitor_leak").state == "on"
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "on"
     assert len(calls) == 1
 
 
@@ -138,7 +138,7 @@ async def test_slow_leak_detected(
             hass.states.async_set(METER, f"{value:.3f}", ATTRS)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.water_monitor_leak").state == "on"
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "on"
     assert len(calls) == 1
 
 
@@ -156,7 +156,7 @@ async def test_no_alert_during_day(
         hass.states.async_set(METER, f"{value:.3f}", ATTRS)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.water_monitor_leak").state == "on"
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "on"
     assert len(calls) == 0
 
 
@@ -169,8 +169,8 @@ async def test_abnormal_streak(recorder_mock, hass: HomeAssistant) -> None:
             monitor.last_check = None
             await monitor.async_daily_check(evaluate=True)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.water_monitor_days_above_threshold").state == "3"
-    assert hass.states.get("binary_sensor.water_monitor_abnormal_usage").state == "on"
+    assert hass.states.get("sensor.waterbewaking_days_above_threshold").state == "3"
+    assert hass.states.get("binary_sensor.waterbewaking_abnormal_usage").state == "on"
     assert len(calls) == 1
     assert "3 dagen" in calls[0].data["message"]
 
@@ -178,7 +178,7 @@ async def test_abnormal_streak(recorder_mock, hass: HomeAssistant) -> None:
         monitor.last_check = None
         await monitor.async_daily_check(evaluate=True)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.water_monitor_days_above_threshold").state == "0"
+    assert hass.states.get("sensor.waterbewaking_days_above_threshold").state == "0"
 
 
 async def test_daily_rollover(
@@ -189,13 +189,13 @@ async def test_daily_rollover(
     await _setup(hass, _days([0.3] * 8))
     hass.states.async_set(METER, "100.200", ATTRS)
     await hass.async_block_till_done()
-    assert float(hass.states.get("sensor.water_monitor_usage_today").state) == pytest.approx(0.2)
+    assert float(hass.states.get("sensor.waterbewaking_usage_today").state) == pytest.approx(0.2)
     freezer.move_to("2026-11-30 00:00:40+01:00")
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert float(hass.states.get("sensor.water_monitor_usage_today").state) == 0
-    assert float(hass.states.get("sensor.water_monitor_usage_week").state) == 0  # monday
-    assert float(hass.states.get("sensor.water_monitor_usage_month").state) == pytest.approx(0.2)
+    assert float(hass.states.get("sensor.waterbewaking_usage_today").state) == 0
+    assert float(hass.states.get("sensor.waterbewaking_usage_week").state) == 0  # monday
+    assert float(hass.states.get("sensor.waterbewaking_usage_month").state) == pytest.approx(0.2)
 
 
 async def test_config_flow(recorder_mock, hass: HomeAssistant) -> None:
@@ -208,10 +208,10 @@ async def test_config_flow(recorder_mock, hass: HomeAssistant) -> None:
     )
     assert result["errors"] == {"notify_action": "invalid_action"}
     with patch(
-        "custom_components.water_monitor.monitor.WaterMonitor.async_fetch_days",
+        "custom_components.waterbewaking.monitor.WaterMonitor.async_fetch_days",
         return_value=[],
     ), patch(
-        "custom_components.water_monitor.monitor.WaterMonitor._async_init_period_starts",
+        "custom_components.waterbewaking.monitor.WaterMonitor._async_init_period_starts",
         autospec=True,
         side_effect=_init_zero,
     ):
