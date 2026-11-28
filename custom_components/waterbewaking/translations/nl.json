@@ -162,6 +162,12 @@
       },
       "last_flow": {
         "name": "Laatste stroming"
+      },
+      "meter_reading": {
+        "name": "Meterstand"
+      },
+      "flow": {
+        "name": "Stroming"
       }
     },
     "binary_sensor": {

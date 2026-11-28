@@ -138,6 +138,7 @@ class WaterMonitor:
         self.hot_on: bool = False
         self.last_flow: datetime | None = None
         self.flow_since: datetime | None = None
+        self.est_flow: float = 0.0
         self.session: dict[str, Any] | None = None
         self.test_until: datetime | None = None
 
@@ -376,6 +377,7 @@ class WaterMonitor:
             self._notify_listeners()
             return
         if old is not None and new > old:
+            self._estimate_flow(now, (new - old) * 1000)
             self._mark_flow(now)
             if self.session is None:
                 self._start_session(now, old)
@@ -408,6 +410,25 @@ class WaterMonitor:
         self._account(dt_util.utcnow())
         new = event.data["new_state"]
         self.hot_on = new is not None and new.state == STATE_ON
+        self._notify_listeners()
+
+    def _estimate_flow(self, now: datetime, liters: float) -> None:
+        """Estimate L/min from meter steps, for meters without a flow sensor."""
+        previous = self.last_flow
+        if previous is None or now - previous > timedelta(minutes=5):
+            minutes = 1.0
+        else:
+            minutes = max((now - previous).total_seconds() / 60, 1 / 6)
+        self.est_flow = round(liters / minutes, 2)
+
+    def flow_rate(self, now: datetime | None = None) -> float | None:
+        """Current flow in L/min: the flow sensor when configured, else estimated."""
+        if self.flow_entity:
+            return self.flow_value
+        now = now or dt_util.utcnow()
+        if self.last_flow is None or now - self.last_flow > timedelta(minutes=3):
+            return 0.0
+        return self.est_flow
 
     def _mark_flow(self, now: datetime) -> None:
         if not self.flow_recent(now):

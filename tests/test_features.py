@@ -225,3 +225,58 @@ async def test_options_flow_sections(recorder_mock, hass: HomeAssistant) -> None
     # Hot water sensor removed -> entity no longer created after reload
     assert entry.runtime_data.hot_water_entity is None
 
+
+
+async def test_liter_meter_without_flow_sensor(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A meter in liters, no flow and no hot water sensor (e.g. other brands)."""
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to("2026-11-29 09:00:00+01:00")
+    meter = "sensor.other_meter"
+    lattrs = {"unit_of_measurement": "L", "device_class": "water", "state_class": "total_increasing"}
+    hass.states.async_set(meter, "50000", lattrs)
+    entry = MockConfigEntry(domain=DOMAIN, data={"name": "W", "meter_entity": meter}, unique_id=meter)
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.waterbewaking.monitor.WaterMonitor.async_fetch_days",
+        return_value=_days([0.3] * 8),
+    ), patch(
+        "custom_components.waterbewaking.monitor.WaterMonitor._async_init_period_starts",
+        autospec=True,
+        side_effect=_init_zero,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.waterbewaking_meter_reading").state) == 50.0
+    assert hass.states.get("sensor.waterbewaking_last_session_hot_water") is None
+    value = 50000
+    for _ in range(3):  # 8 L per minute for 3 minutes
+        value += 8
+        freezer.tick(timedelta(minutes=1))
+        hass.states.async_set(meter, str(value), lattrs)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.waterbewaking_flow").state) == 8.0
+    assert float(hass.states.get("sensor.waterbewaking_usage_today").state) == 0.024
+    for _ in range(16):
+        freezer.tick(timedelta(seconds=15))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.waterbewaking_last_session").state) == 24
+    for _ in range(12):
+        freezer.tick(timedelta(seconds=15))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert float(hass.states.get("sensor.waterbewaking_flow").state) == 0.0
+
+
+async def test_flow_mirror_and_hot_water_live(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    await _step(hass, freezer, 1, flow=6.5, hot="on")
+    assert float(hass.states.get("sensor.waterbewaking_flow").state) == 6.5
+    cur = hass.states.get("sensor.waterbewaking_current_session")
+    assert cur.attributes["active"] is True
+    assert cur.attributes["hot_water"] is True

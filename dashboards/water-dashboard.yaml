@@ -1,10 +1,15 @@
 # Waterbewaking dashboard
-# Nieuw dashboard aanmaken > Bewerken > Ruwe configuratie-editor > deze YAML plakken.
-# Vereist (HACS): button-card, Mushroom, layout-card, card-mod, apexcharts-card.
-# Pas zo nodig de bron-entiteiten van je eigen meter aan:
-#   sensor.watermeter_stand            (meterstand, m³)
-#   sensor.watermeter_flow             (stroming, L/min)
-#   binary_sensor.boiler_hot_water_tap (warm water tappen, optioneel)
+# Create a new dashboard > Edit > Raw configuration editor > paste this YAML.
+# Nieuw dashboard > Bewerken > Ruwe configuratie-editor > plak deze YAML.
+#
+# Requires / vereist (HACS): button-card, Mushroom, layout-card, card-mod, apexcharts-card.
+# Uses only waterbewaking_* entities, no changes needed.
+# Gebruikt alleen waterbewaking_*-entiteiten, aanpassen is niet nodig.
+#
+# Tip: the charts use the statistics of sensor.waterbewaking_meter_reading, which start
+# at installation. For older history, replace it in the 3 charts with your own meter sensor.
+# Tip: de grafieken gebruiken de statistiek van sensor.waterbewaking_meter_reading, die
+# start bij installatie. Voor oudere historie: vervang die in de 3 grafieken door je eigen meter.
 
 button_card_templates:
   wm_tegel:
@@ -165,10 +170,10 @@ views:
         - type: template
           icon: mdi:arrow-left
           icon_color: blue
-          content: Terug naar Home
+          content: Home
           tap_action:
             action: navigate
-            navigation_path: /dashboard-home/home
+            navigation_path: /
         - type: template
           entity: binary_sensor.waterbewaking_night_window
           icon: '{{ ''mdi:weather-night'' if is_state(''binary_sensor.waterbewaking_night_window'', ''on'') else ''mdi:weather-sunny'' }}'
@@ -260,7 +265,7 @@ views:
         action: more-info
     - type: custom:button-card
       template: wm_tegel
-      entity: sensor.watermeter_flow
+      entity: sensor.waterbewaking_flow
       name: Stroming
       icon: mdi:water-pump
       variables:
@@ -287,7 +292,7 @@ views:
         alarm: '[[[ return entity.state === ''on''; ]]]'
       label: '[[[ return entity.state === ''on'' ? ''Lekkage vermoed!'' : ''Geen lek''; ]]]'
       custom_fields:
-        sub: '[[[ const a = entity.attributes; const n = states[''binary_sensor.waterbewaking_night_window'']?.state === ''on''; return ''Alarm na '' + Math.round(a.leak_after_minutes || 0) + '' min · '' + (n ? ''nacht actief'' : ''nacht 00:00–06:30''); ]]]'
+        sub: '[[[ const a = entity.attributes; const n = states[''binary_sensor.waterbewaking_night_window'']?.state === ''on''; return ''Alarm na '' + Math.round(a.leak_after_minutes || 0) + '' min · '' + (n ? ''nacht actief'' : ''nachtbewaking uit''); ]]]'
       triggers_update:
       - binary_sensor.waterbewaking_night_window
       tap_action:
@@ -321,9 +326,7 @@ views:
         actief: '[[[ return entity.attributes.active === true; ]]]'
       label: '[[[ if (!entity.attributes.active) return ''Geen tapbeurt''; return Math.round(parseFloat(entity.state) || 0) + '' liter''; ]]]'
       custom_fields:
-        sub: '[[[ if (!entity.attributes.active) return ''Start vanzelf bij stroming''; const d = Math.round((entity.attributes.duration_s || 0) / 60 * 10) / 10; const hot = states[''binary_sensor.boiler_hot_water_tap'']?.state === ''on''; return d.toString().replace(''.'', '','') + '' min'' + (hot ? '' · 🔥 warm water'' : ''''); ]]]'
-      triggers_update:
-      - binary_sensor.boiler_hot_water_tap
+        sub: '[[[ if (!entity.attributes.active) return ''Start vanzelf bij stroming''; const d = Math.round((entity.attributes.duration_s || 0) / 60 * 10) / 10; const hot = entity.attributes.hot_water === true; return d.toString().replace(''.'', '','') + '' min'' + (hot ? '' · 🔥 warm water'' : ''''); ]]]'
       tap_action:
         action: more-info
     - type: custom:button-card
@@ -396,7 +399,7 @@ views:
         label: '[[[ return (parseFloat(entity.state) || 0).toFixed(1).replace(''.'', '','') + '' m³''; ]]]'
       - type: custom:button-card
         template: wm_cijfer
-        entity: sensor.watermeter_stand
+        entity: sensor.waterbewaking_meter_reading
         name: Meterstand
         icon: mdi:counter
         variables:
@@ -426,7 +429,7 @@ views:
         legend:
           show: true
       series:
-      - entity: sensor.watermeter_stand
+      - entity: sensor.waterbewaking_meter_reading
         name: Verbruik
         type: column
         color: '#38bdf8'
@@ -473,7 +476,7 @@ views:
           bar:
             borderRadius: 3
       series:
-      - entity: sensor.watermeter_stand
+      - entity: sensor.waterbewaking_meter_reading
         name: Verbruik
         type: column
         color: '#22d3ee'
@@ -508,7 +511,7 @@ views:
             opacityFrom: 0.5
             opacityTo: 0.05
       series:
-      - entity: sensor.watermeter_flow
+      - entity: sensor.waterbewaking_flow
         name: Stroming
         type: area
         color: '#22d3ee'
@@ -534,7 +537,7 @@ views:
       stat_types:
       - change
       entities:
-      - entity: sensor.watermeter_stand
+      - entity: sensor.waterbewaking_meter_reading
         name: Verbruik
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'

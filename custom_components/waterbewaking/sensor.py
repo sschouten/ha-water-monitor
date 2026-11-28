@@ -53,6 +53,26 @@ def _volume(key: str, fn: Callable[[WaterMonitor], Any], attrs=None, icon=None) 
 
 
 SENSORS: tuple[WaterSensorDescription, ...] = (
+    WaterSensorDescription(
+        key="meter_reading",
+        translation_key="meter_reading",
+        device_class=SensorDeviceClass.WATER,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=3,
+        value_fn=lambda m: round(m.reading, 4) if m.reading is not None else None,
+        attrs_fn=lambda m: {"source": m.meter_entity},
+    ),
+    WaterSensorDescription(
+        key="flow",
+        translation_key="flow",
+        device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
+        suggested_display_precision=1,
+        value_fn=lambda m: m.flow_rate(),
+        attrs_fn=lambda m: {"source": m.flow_entity or "estimated from meter"},
+    ),
     _usage("day", "usage_today"),
     _usage("week", "usage_week"),
     _usage("month", "usage_month"),
@@ -99,6 +119,7 @@ SENSORS: tuple[WaterSensorDescription, ...] = (
         value_fn=lambda m: m.current_session_volume(),
         attrs_fn=lambda m: {
             "active": m.session is not None,
+            "hot_water": m.hot_on if m.hot_water_entity else None,
             "duration_s": m.current_session_duration(),
             "started": m.session["start"].isoformat() if m.session else None,
         },

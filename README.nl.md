@@ -1,0 +1,131 @@
+# Waterbewaking
+
+🇬🇧 [English](README.md) · 🇳🇱 Nederlands
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
+![Version](https://img.shields.io/github/v/release/sschouten/ha-water-monitor)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke watermeter-sensor met een totale meterstand, zoals een S0Tool, een HomeWizard-watermeter of een ESPHome-pulsteller. Ook meters met 1 liter per puls die eens per minuut bijwerken worden ondersteund.
+
+![Dashboard overzicht](docs/images/dashboard-overzicht.png)
+
+## Functies
+
+- **Verbruik per periode:** vandaag, deze week, deze maand en dit jaar. Bij de eerste start worden deze waarden uit de recorder-statistiek opgebouwd.
+- **Afwijkend verbruik:** het gemiddelde van de 7 dagen vóór gisteren, plus 25%, is de drempel. Na 3 dagen op rij boven de drempel volgt één melding. Alles is instelbaar.
+- **Lekkage (onafgebroken stroming):** na 30 minuten onafgebroken stroming. In het nachtvenster (00:00–06:30) volgt één melding per nacht.
+- **Tapbeurten:** liters, duur en gemiddelde stroming per tapbeurt, ook live tijdens het tappen. Korte pauzes tellen niet als nieuwe tapbeurt.
+- **Warm water per tapbeurt:** met een optionele binary sensor, bijvoorbeeld de warmwatertap van een Intergas-ketel.
+- **Lekkend toilet:** herkent herhaalde, gelijke kleine bijvullingen binnen korte tijd (een lekkende vlotter of spoelklep). Standaard alleen 's nachts.
+- **Meter bereikbaar:** een melding als de watermeter offline is, want dan werkt de lekbewaking niet.
+- **Lektest:** een schakelaar die 5 minuten een lek simuleert en een TEST-melding stuurt, zonder water te verspillen.
+- **Hoofdkraan (optioneel):** de kraan automatisch dichtzetten bij een nachtelijk lek en/of een lekkend toilet. Ondersteunt `valve`, `switch` en `input_boolean`.
+- **Meldingen via elke actie,** bijvoorbeeld `whatsapp.send_message`, `notify.mobile_app_x` of `notify.send_message`, plus events voor eigen automations.
+- **Dashboard** in de map `dashboards/`.
+
+## Installatie via HACS
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=sschouten&repository=ha-water-monitor&category=integration)
+
+1. Klik op de knop hierboven, of voeg in HACS via ⋮ › **Custom repositories** de repo `https://github.com/sschouten/ha-water-monitor` toe als **Integration**.
+2. Installeer **Waterbewaking** en herstart Home Assistant.
+3. Klik op de knop hieronder, of ga naar **Instellingen › Apparaten en diensten › Integratie toevoegen › Waterbewaking**.
+
+   [![Integratie toevoegen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=waterbewaking)
+
+4. Kies de meterstand-sensor (device class `water`, in m³ of L). De stromingssensor, de warmwatersensor en de meldingsactie zijn optioneel.
+
+Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen Bronnen, Meldingen, Dagverbruik, Lekdetectie, Tapbeurten, Lekkend toilet en Hoofdkraan.
+
+### Voorbeelden van meldingen
+
+| Actie | Doel |
+|---|---|
+| `whatsapp.send_message` | `120363...@g.us` (groeps-id) |
+| `notify.mobile_app_iphone` | *(leeg)* |
+| `notify.send_message` | `notify.mijn_notifier` (entiteit) |
+
+## Vereisten
+
+- Recorder met long-term statistics voor de meter-sensor (`state_class: total_increasing`)
+- Home Assistant 2025.6 of nieuwer (het icoon is zichtbaar vanaf 2026.3)
+
+## Entiteiten
+
+| Entiteit | Beschrijving |
+|---|---|
+| `sensor.waterbewaking_meter_reading` | Meterstand (m³), kopie van je meter-sensor |
+| `sensor.waterbewaking_flow` | Stroming (L/min): van je stromingssensor, of berekend uit de meterstand |
+| `sensor.waterbewaking_usage_today` / `_week` / `_month` / `_year` | Verbruik in de lopende periode (m³) |
+| `sensor.waterbewaking_usage_yesterday` | Verbruik gisteren; attribuut `history` (31 dagen) |
+| `sensor.waterbewaking_average` / `_threshold` | Voortschrijdend gemiddelde en alarmdrempel |
+| `sensor.waterbewaking_days_above_threshold` | Aantal dagen op rij boven de drempel |
+| `sensor.waterbewaking_current_session` | Liters van de lopende tapbeurt |
+| `sensor.waterbewaking_last_session` | Liters van de laatste tapbeurt; attribuut `recent` (10 tapbeurten) |
+| `sensor.waterbewaking_last_session_duration` / `_flow` / `_hot_water` | Duur, gemiddelde stroming en % warm water |
+| `sensor.waterbewaking_sessions_today` | Aantal tapbeurten vandaag |
+| `sensor.waterbewaking_continuous_flow` / `_last_flow` | Minuten onafgebroken stroming en tijdstip van de laatste stroming |
+| `binary_sensor.waterbewaking_water_running` | Water loopt |
+| `binary_sensor.waterbewaking_leak` | Lekkage (onafgebroken stroming) |
+| `binary_sensor.waterbewaking_toilet_leak` | Lekkend toilet |
+| `binary_sensor.waterbewaking_abnormal_usage` | Afwijkend dagverbruik |
+| `binary_sensor.waterbewaking_meter_ok` | Watermeter bereikbaar |
+| `binary_sensor.waterbewaking_night_window` | Nachtbewaking actief |
+| `switch.waterbewaking_leak_test` | Lektest (5 minuten) |
+| `button.waterbewaking_test_notification` / `_reset_alarm` / `_refresh_statistics` | Bediening |
+
+### Events
+
+- `waterbewaking_alert` met een `type`:
+  - `night_leak`
+  - `toilet_leak`
+  - `abnormal_usage`
+  - `meter_unavailable`
+  - `meter_recovered`
+  - `leak_test`
+- `waterbewaking_session` na elke tapbeurt, met `volume`, `duration`, `avg_flow` en `hot_water_pct`.
+
+## Dashboard
+
+`dashboards/water-dashboard.yaml` is een compleet dashboard in donkere tablet-stijl. Het bevat:
+- statustegels voor vandaag, stroming, lekkage, verbruikstrend, tapbeurten en toilet
+- periodecijfers
+- grafieken van dag-, uur- en maandverbruik, en van de stroming met lekalarm
+- tabellen van de laatste dagen en tapbeurten
+- bedieningsknoppen, waaronder de lektest
+
+Het dashboard gebruikt alleen `waterbewaking_*`-entiteiten, dus aanpassen is niet nodig. Vereist (HACS): button-card, Mushroom, layout-card, card-mod en apexcharts-card.
+
+De grafieken gebruiken de statistiek van `sensor.waterbewaking_meter_reading`, die begint bij de installatie. Wil je oudere historie zien? Vervang die sensor dan in de 3 grafieken door je eigen meter-sensor.
+
+| Overzicht | Grafieken | Bewaking |
+|---|---|---|
+| ![Overzicht](docs/images/dashboard-overzicht.png) | ![Grafieken](docs/images/dashboard-grafieken.png) | ![Bewaking](docs/images/dashboard-bewaking.png) |
+
+## Hoe het werkt
+
+- **Stroming:** het water "loopt" zolang de meterstand in de laatste *n* minuten (standaard 15) is gestegen. Daardoor worden ook kleine lekken op pulsmeters gezien, vanaf ongeveer 0,07 L/min bij 1 L per puls.
+- **Tapbeurten:** een tapbeurt begint bij stroming en eindigt na een pauze van 150 s (instelbaar). Met een stromingssensor telt alleen de tijd met stroming mee voor de duur.
+- **Lekkend toilet:** tapbeurten van 0,5–3 L die binnen 1 L van elkaar liggen. Bij 4 stuks binnen 60 minuten gaat het alarm aan. Na 2 uur zonder zulke bijvullingen wist het weer. Is er die nacht al een lekmelding verstuurd, dan volgt geen tweede melding.
+- **Dagwaarden:** komen uit de recorder-statistiek (`change` per dag). Er zijn geen helpers nodig.
+
+## Disclaimer
+
+Deze integratie vervangt geen lekdetectoren bij apparaten. Een plotseling lek dat alleen ontstaat terwijl je tapt, valt niet op als onafgebroken stroming. Test je instellingen, bijvoorbeeld met de lektest.
+
+## Tests
+
+```
+pip install pytest-homeassistant-custom-component
+pytest tests
+```
+
+## Credits
+
+- Idee voor de dagbewaking: [henkhoekema/Waterverbruik-en-bewaking](https://github.com/henkhoekema/Waterverbruik-en-bewaking)
+- Ideeën voor tapbeurten, toilet-lek, sensorgezondheid en hoofdkraan: [markaggar/Water-Monitor](https://github.com/markaggar/Water-Monitor)
+
+## Licentie
+
+MIT, zie [LICENSE](LICENSE).
