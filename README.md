@@ -6,6 +6,8 @@
 
 Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke watermeter-sensor met een totale meterstand, zoals een S0Tool, een HomeWizard-watermeter of een ESPHome-pulsteller. Ook meters met 1 liter per puls die eens per minuut bijwerken worden ondersteund.
 
+![Dashboard overzicht](docs/images/dashboard-overzicht.png)
+
 ## Functies
 
 - **Verbruik per periode:** vandaag, deze week, deze maand en dit jaar. Bij de eerste start worden deze waarden uit de recorder-statistiek opgebouwd.
@@ -85,6 +87,10 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
 - bedieningsknoppen, waaronder de lektest
 
 Vereist (HACS): button-card, Mushroom, layout-card, card-mod en apexcharts-card.
+
+| Overzicht | Grafieken | Bewaking |
+|---|---|---|
+| ![Overzicht](docs/images/dashboard-overzicht.png) | ![Grafieken](docs/images/dashboard-grafieken.png) | ![Bewaking](docs/images/dashboard-bewaking.png) |
 
 ## Hoe het werkt
 
