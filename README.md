@@ -2,6 +2,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 Waterverbruik en lekbewaking voor Home Assistant, voor elke watermeter-sensor met een totale meterstand (bijvoorbeeld een S0Tool, HomeWizard-watermeter of ESPHome-pulsteller).
 
@@ -82,3 +83,7 @@ pytest tests
 ## Credits
 
 Geïnspireerd door [henkhoekema/Waterverbruik-en-bewaking](https://github.com/henkhoekema/Waterverbruik-en-bewaking).
+
+## Licentie
+
+MIT, zie [LICENSE](LICENSE).
