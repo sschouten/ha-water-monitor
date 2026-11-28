@@ -1,0 +1,103 @@
+# Dashboard-kaart Waterverbruik
+# Plakken via: dashboard bewerken > kaart toevoegen > Handmatig (YAML)
+# Vereist: Mushroom (HACS)
+type: vertical-stack
+cards:
+  - type: custom:mushroom-title-card
+    title: 💧 Waterverbruik
+    subtitle: Verbruik en lekbewaking (S0Tool)
+
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: custom:mushroom-template-card
+        primary: Stroming nu
+        secondary: "{{ states('sensor.watermeter_flow') | float(0) | round(1) }} L/min"
+        icon: mdi:water-pump
+        icon_color: "{{ 'blue' if states('sensor.watermeter_flow') | float(0) > 0 else 'grey' }}"
+        entity: sensor.watermeter_flow
+        tap_action:
+          action: more-info
+      - type: custom:mushroom-template-card
+        primary: Vandaag
+        secondary: "{{ (states('sensor.waterverbruik_dag') | float(0) * 1000) | round(0) | int }} L"
+        icon: mdi:water-check
+        icon_color: blue
+        entity: sensor.waterverbruik_dag
+        tap_action:
+          action: more-info
+      - type: custom:mushroom-template-card
+        primary: Lekbewaking
+        secondary: >
+          {% if is_state('binary_sensor.water_langdurige_stroming', 'on') %}Langdurige stroming!
+          {% elif is_state('binary_sensor.water_stroming_recent', 'on') %}Water loopt
+          {% else %}OK{% endif %}
+        icon: >
+          {{ 'mdi:water-alert' if is_state('binary_sensor.water_langdurige_stroming', 'on') else 'mdi:shield-check' }}
+        icon_color: >
+          {% if is_state('binary_sensor.water_langdurige_stroming', 'on') %}red
+          {% elif is_state('binary_sensor.water_stroming_recent', 'on') %}orange
+          {% else %}green{% endif %}
+        entity: binary_sensor.water_langdurige_stroming
+        tap_action:
+          action: more-info
+      - type: custom:mushroom-template-card
+        primary: Afwijkende dagen
+        secondary: >
+          {{ states('counter.water_boven_alarmdrempel_dagen') }} op rij
+          · nachtmelding {{ 'verstuurd' if is_state('input_boolean.water_nachtmelding_verstuurd', 'on') else 'nee' }}
+        icon: mdi:counter
+        icon_color: >
+          {{ 'red' if states('counter.water_boven_alarmdrempel_dagen') | int(0) >= 3
+             else 'orange' if states('counter.water_boven_alarmdrempel_dagen') | int(0) > 0
+             else 'green' }}
+        entity: counter.water_boven_alarmdrempel_dagen
+        tap_action:
+          action: more-info
+
+  - type: entities
+    title: Verbruik
+    show_header_toggle: false
+    entities:
+      - entity: sensor.water_dagverbruik_gisteren
+        name: Gisteren
+      - entity: sensor.waterverbruik_week
+        name: Deze week
+      - entity: sensor.waterverbruik_maand
+        name: Deze maand
+      - entity: sensor.waterverbruik_jaar
+        name: Dit jaar
+      - entity: sensor.watermeter_stand
+        name: Meterstand
+
+  - type: entities
+    title: Gemiddelde en alarmdrempel
+    show_header_toggle: false
+    entities:
+      - entity: sensor.water_7_dagen_gemiddelde
+        name: Gemiddelde 7 dagen (voor gisteren)
+      - entity: sensor.water_alarmdrempel
+        name: Alarmdrempel (+25%)
+      - entity: sensor.water_weekgemiddelde
+        name: Daggemiddelde deze week
+      - entity: sensor.water_maandgemiddelde
+        name: Daggemiddelde deze maand
+
+  - type: history-graph
+    title: Stroming - 24 uur
+    hours_to_show: 24
+    entities:
+      - entity: sensor.watermeter_flow
+        name: Stroming
+
+  - type: statistics-graph
+    title: Dagverbruik - 30 dagen
+    chart_type: bar
+    period: day
+    days_to_show: 30
+    stat_types:
+      - change
+    entities:
+      - entity: sensor.watermeter_stand
+        name: Verbruik
