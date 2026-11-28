@@ -1,53 +1,84 @@
-# ha-water-monitor
+# Water Monitor
 
-Waterverbruik en lekbewaking voor Home Assistant, op basis van een **S0Tool** (huizebruin, ESPHome) op de watermeter.
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 
-Geïnspireerd door [henkhoekema/Waterverbruik-en-bewaking](https://github.com/henkhoekema/Waterverbruik-en-bewaking) (HomeWizard), opnieuw opgebouwd voor de S0Tool en als één package.
+Waterverbruik en lekbewaking voor Home Assistant, voor elke watermeter-sensor met een totale meterstand (bijvoorbeeld een S0Tool, HomeWizard-watermeter of ESPHome-pulsteller).
 
-## Wat doet het?
+## Functies
 
-- Registreert het verbruik per dag, week, maand en jaar (utility meters).
-- Haalt elke nacht om 00:05 de dagwaarden van de laatste 8 dagen uit de recorder-statistiek van de meterstand. Er zijn dus geen aparte helpers per dag nodig.
-- Berekent het gemiddelde van de 7 dagen vóór gisteren en een alarmdrempel van +25%.
-- Toetst om 00:07 het verbruik van gisteren tegen die drempel. Bij 3 dagen op rij boven de drempel volgt een WhatsApp-melding.
-- Nachtelijke lekdetectie: loopt er tussen 00:00 en 06:30 minstens 30 minuten onafgebroken water, dan volgt één WhatsApp-melding per nacht.
+- **Verbruik per periode:** vandaag, deze week, deze maand en dit jaar. Bij de eerste start worden deze waarden uit de recorder-statistiek opgebouwd.
+- **Daggemiddelde en alarmdrempel:** het gemiddelde van de 7 dagen vóór gisteren, plus 25%. Beide zijn instelbaar.
+- **Afwijkend verbruik:** zit het verbruik 3 dagen op rij boven de drempel, dan volgt één melding per reeks.
+- **Lekdetectie:** bij onafgebroken stroming (standaard 30 minuten) gaat de binary sensor `Lekkage` aan. Gebeurt dat in het nachtvenster (standaard 00:00–06:30), dan volgt één melding per nacht.
+- **Werkt ook bij pulstellers:** stroming wordt bepaald uit stijgingen van de meterstand. Een meter van 1 L per puls die eens per minuut bijwerkt, ziet daardoor lekken vanaf ongeveer 0,07 L/min.
+- **Meldingen via elke actie,** bijvoorbeeld `whatsapp.send_message`, `notify.mobile_app_x` of `notify.send_message`. Daarnaast vuurt de integratie altijd het event `water_monitor_alert` af.
+- **Knoppen:** testmelding, alarm resetten en statistiek verversen.
+- **Dashboard** in de map `dashboards/`.
 
-## Waarom stroming via de meterstand?
+## Installatie via HACS
 
-De S0Tool telt per liter en werkt de stand hooguit één keer per minuut bij. `sensor.watermeter_flow` valt ongeveer 60 seconden na de laatste puls terug naar 0. Een klein lek (minder dan 1 L/min) zie je daardoor niet als doorlopende stroming.
+1. Open HACS, ga naar ⋮ › **Custom repositories** en voeg `https://github.com/sschouten/ha-water-monitor` toe als **Integration**.
+2. Zoek **Water Monitor**, installeer het en herstart Home Assistant.
+3. Ga naar **Instellingen › Apparaten en diensten › Integratie toevoegen › Water Monitor**.
+4. Kies de meterstand-sensor (device class `water`, in m³ of L) en vul eventueel een meldingsactie en doel in.
 
-Daarom gaat `binary_sensor.water_stroming_recent` aan bij elke stijging van de meterstand en weer uit na 15 minuten zonder stijging. `binary_sensor.water_langdurige_stroming` gaat aan als dat 30 minuten onafgebroken zo is. Zo wordt een lek vanaf ongeveer 0,07 L/min gezien.
+De drempels en tijden pas je aan via **Configureren** op de integratie.
 
-## Bestanden
+### Voorbeelden van meldingen
 
-| Bestand | Inhoud |
+| Actie | Doel |
 |---|---|
-| `packages/waterverbruik.yaml` | Utility meters, helpers, templates en automations |
-| `dashboard/waterverbruik.yaml` | Dashboard-kaart (vereist Mushroom) |
+| `whatsapp.send_message` | `120363...@g.us` (groeps-id) |
+| `notify.mobile_app_iphone` | *(leeg)* |
+| `notify.send_message` | `notify.mijn_notifier` (entiteit) |
+| `telegram_bot.send_message` | *(leeg, of chat-id via automation)* |
 
-## Benodigd
+## Vereisten
 
-- S0Tool met `sensor.watermeter_stand` (m³) en `sensor.watermeter_flow` (L/min)
-- Recorder met long-term statistics voor `sensor.watermeter_stand`
-- WhatsApp-integratie (`whatsapp.send_message`)
-- Packages actief in `configuration.yaml`
-
-## Installatie
-
-1. Kopieer `packages/waterverbruik.yaml` naar de packages-map van Home Assistant.
-2. Controleer de configuratie en herstart Home Assistant.
-3. Plak `dashboard/waterverbruik.yaml` als handmatige kaart in een dashboard.
+- De recorder met long-term statistics voor de meter-sensor (`state_class: total_increasing`).
+- Home Assistant 2025.6 of nieuwer.
 
 ## Entiteiten
 
-| Entiteit | Functie |
+| Entiteit | Beschrijving |
 |---|---|
-| `sensor.waterverbruik_dag/week/maand/jaar` | Utility meters |
-| `sensor.water_dagverbruik_gisteren` | Afgesloten dagverbruik (ook voor InfluxDB) |
-| `sensor.water_7_dagen_gemiddelde` | Gemiddelde van de 7 dagen vóór gisteren |
-| `sensor.water_alarmdrempel` | Gemiddelde + 25% |
-| `sensor.water_weekgemiddelde` / `sensor.water_maandgemiddelde` | Daggemiddelde lopende week/maand |
-| `binary_sensor.water_stroming_recent` | Meterstand de afgelopen 15 min gestegen |
-| `binary_sensor.water_langdurige_stroming` | 30 min onafgebroken stroming |
-| `counter.water_boven_alarmdrempel_dagen` | Aantal dagen op rij boven de drempel |
-| `input_boolean.water_nachtmelding_verstuurd` | Voorkomt meerdere nachtmeldingen |
+| `sensor.water_monitor_usage_today` / `_week` / `_month` / `_year` | Verbruik in de lopende periode (m³) |
+| `sensor.water_monitor_usage_yesterday` | Verbruik gisteren; attribuut `history` bevat de laatste 31 dagen |
+| `sensor.water_monitor_average` | Voortschrijdend gemiddelde; attribuut `values` |
+| `sensor.water_monitor_threshold` | Alarmdrempel |
+| `sensor.water_monitor_days_above_threshold` | Aantal dagen op rij boven de drempel |
+| `sensor.water_monitor_continuous_flow` | Minuten onafgebroken stroming |
+| `sensor.water_monitor_last_flow` | Tijdstip laatste stroming |
+| `binary_sensor.water_monitor_water_running` | Water loopt |
+| `binary_sensor.water_monitor_leak` | Lekkage (onafgebroken stroming ≥ ingestelde duur) |
+| `binary_sensor.water_monitor_abnormal_usage` | Afwijkend verbruik (≥ ingestelde dagen boven drempel) |
+| `binary_sensor.water_monitor_night_window` | Nachtbewaking actief |
+| `button.water_monitor_test_notification` / `_reset_alarm` / `_refresh_statistics` | Bediening |
+
+### Event
+
+`water_monitor_alert` met `type: night_leak` (veld `minutes`) of `type: abnormal_usage` (velden `days`, `yesterday`, `threshold`). Hiermee kun je eigen automations bouwen, bijvoorbeeld om een hoofdkraan dicht te zetten.
+
+## Dashboard
+
+`dashboards/water-dashboard.yaml` is een compleet dashboard in donkere tablet-stijl, met tegels, periodecijfers, grafieken van dag-, uur- en maandverbruik, stroming met lekalarm, een tabel van de laatste 7 dagen en bedieningsknoppen.
+
+Vereist (HACS): button-card, Mushroom, layout-card, card-mod en apexcharts-card. Pas in de YAML `sensor.watermeter_stand` en `sensor.watermeter_flow` aan naar je eigen meter.
+
+## Hoe het werkt
+
+- **Dagwaarden:** elke dag op de controletijd (standaard 00:05) en bij het opstarten haalt de integratie de dagelijkse `change` uit de recorder-statistiek van de meter. Er zijn geen helpers nodig.
+- **Periodes:** het verbruik wordt bijgehouden ten opzichte van de meterstand aan het begin van elke periode en blijft bewaard over herstarts heen. Gaat de meterstand omlaag (bijvoorbeeld door een vervangen meter), dan beginnen de periodes opnieuw.
+- **Stroming:** het water "loopt" zolang de meterstand in de laatste *n* minuten (standaard 15) is gestegen.
+
+## Tests
+
+```
+pip install pytest-homeassistant-custom-component
+pytest tests
+```
+
+## Credits
+
+Geïnspireerd door [henkhoekema/Waterverbruik-en-bewaking](https://github.com/henkhoekema/Waterverbruik-en-bewaking).

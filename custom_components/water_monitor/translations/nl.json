@@ -1,0 +1,108 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Water Monitor",
+        "description": "Kies de watermeter-sensor (totale meterstand). Meldingen zijn optioneel, bijvoorbeeld actie `whatsapp.send_message` met een groeps-id als doel, of `notify.send_message` met een notify-entiteit.",
+        "data": {
+          "name": "Naam",
+          "meter_entity": "Watermeter (meterstand)",
+          "notify_action": "Meldingsactie",
+          "notify_target": "Meldingsdoel"
+        }
+      }
+    },
+    "error": {
+      "invalid_action": "Gebruik het formaat domein.actie, bijv. whatsapp.send_message"
+    },
+    "abort": {
+      "already_configured": "Deze meter wordt al bewaakt"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Water Monitor instellingen",
+        "data": {
+          "notify_action": "Meldingsactie",
+          "notify_target": "Meldingsdoel",
+          "notify_abnormal": "Melden bij afwijkend verbruik",
+          "notify_night_leak": "Melden bij nachtelijke lekkage",
+          "alarm_percentage": "Alarmdrempel boven gemiddelde",
+          "alarm_days": "Dagen boven drempel voor alarm",
+          "reference_days": "Dagen in voortschrijdend gemiddelde",
+          "check_time": "Tijd dagelijkse controle",
+          "night_start": "Start nachtbewaking",
+          "night_end": "Einde nachtbewaking",
+          "flow_window": "Stroming telt als lopend gedurende",
+          "leak_duration": "Onafgebroken stroming voor lek"
+        },
+        "data_description": {
+          "flow_window": "Tijd na de laatste stijging van de meterstand dat water nog als lopend telt. Bij een meter van 1 L per puls die eens per minuut bijwerkt, ziet 15 min lekken vanaf ~0,07 L/min."
+        }
+      }
+    },
+    "error": {
+      "invalid_action": "Gebruik het formaat domein.actie, bijv. whatsapp.send_message"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "usage_today": {
+        "name": "Verbruik vandaag"
+      },
+      "usage_week": {
+        "name": "Verbruik deze week"
+      },
+      "usage_month": {
+        "name": "Verbruik deze maand"
+      },
+      "usage_year": {
+        "name": "Verbruik dit jaar"
+      },
+      "usage_yesterday": {
+        "name": "Verbruik gisteren"
+      },
+      "average": {
+        "name": "Voortschrijdend gemiddelde"
+      },
+      "threshold": {
+        "name": "Alarmdrempel"
+      },
+      "days_above_threshold": {
+        "name": "Dagen boven drempel"
+      },
+      "continuous_flow": {
+        "name": "Onafgebroken stroming"
+      },
+      "last_flow": {
+        "name": "Laatste stroming"
+      }
+    },
+    "binary_sensor": {
+      "water_running": {
+        "name": "Water loopt"
+      },
+      "leak": {
+        "name": "Lekkage"
+      },
+      "abnormal_usage": {
+        "name": "Afwijkend verbruik"
+      },
+      "night_window": {
+        "name": "Nachtbewaking"
+      }
+    },
+    "button": {
+      "test_notification": {
+        "name": "Testmelding sturen"
+      },
+      "reset_alarm": {
+        "name": "Alarm resetten"
+      },
+      "refresh_statistics": {
+        "name": "Statistiek verversen"
+      }
+    }
+  }
+}
