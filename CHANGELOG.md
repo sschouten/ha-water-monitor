@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- HACS validation now runs without exceptions (topics and brand complete), ready for the HACS default store.
+
 ## 1.2.0
 
 - New: `sensor.waterbewaking_meter_reading` and `sensor.waterbewaking_flow`. The flow is mirrored from your flow sensor, or estimated from the meter when you have none.
