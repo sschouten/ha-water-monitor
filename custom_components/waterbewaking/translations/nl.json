@@ -79,7 +79,8 @@
               "gas_price_entity": "Gasprijs-sensor (per m³)"
             },
             "data_description": {
-              "water_price_entity": "Alleen gebruikt als de bron van de waterprijs op 'Prijs-sensor' staat. Een prijs per liter wordt omgerekend."
+              "water_price_entity": "Laat leeg voor de vaste prijs uit de instellingen. Is hier een sensor gekozen, dan wordt die gebruikt. Een prijs per liter wordt omgerekend.",
+              "gas_price_entity": "Laat leeg voor de vaste prijs uit de instellingen. Is hier een sensor gekozen, dan wordt die gebruikt. Een prijs per liter wordt omgerekend."
             }
           },
           "hoofdkraan": {
@@ -385,20 +386,6 @@
           "weekday": "Zelfde weekdag"
         }
       },
-      "price_mode": {
-        "name": "Bron waterprijs",
-        "state": {
-          "fixed": "Vaste prijs",
-          "sensor": "Prijs-sensor"
-        }
-      },
-      "gas_price_mode": {
-        "name": "Bron gasprijs",
-        "state": {
-          "fixed": "Vaste prijs",
-          "sensor": "Prijs-sensor"
-        }
-      },
       "gas_mode": {
         "name": "Gasverbruik per douchebeurt",
         "state": {
@@ -428,6 +415,24 @@
           "fri": "Vrijdag",
           "sat": "Zaterdag",
           "sun": "Zondag"
+        }
+      },
+      "leak_sensitivity": {
+        "name": "Gevoeligheid lekdetectie",
+        "state": {
+          "low": "Laag",
+          "normal": "Normaal",
+          "high": "Hoog",
+          "custom": "Eigen"
+        }
+      },
+      "toilet_sensitivity": {
+        "name": "Gevoeligheid toiletlek",
+        "state": {
+          "low": "Laag",
+          "normal": "Normaal",
+          "high": "Hoog",
+          "custom": "Eigen"
         }
       }
     },

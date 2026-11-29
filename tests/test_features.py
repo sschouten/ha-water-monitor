@@ -81,11 +81,12 @@ async def test_session_with_hot_water(
         await _step(hass, freezer, 15)
     assert float(hass.states.get("sensor.waterbewaking_last_session").state) == 24
     assert float(hass.states.get("sensor.waterbewaking_current_session").state) == 0
-    duration = float(hass.states.get("sensor.waterbewaking_last_session_duration").state)
-    assert 3.9 <= duration <= 4.1  # minutes
-    assert 5.5 <= float(hass.states.get("sensor.waterbewaking_last_session_flow").state) <= 6.5
-    hot = float(hass.states.get("sensor.waterbewaking_last_session_hot_water").state)
-    assert 45 <= hot <= 55
+    last = hass.states.get("sensor.waterbewaking_last_session").attributes
+    assert 234 <= last["duration"] <= 246  # seconds
+    assert 5.5 <= last["avg_flow"] <= 6.5
+    assert 45 <= last["hot_water_pct"] <= 55
+    # Detail sensors are off by default since 1.5
+    assert hass.states.get("sensor.waterbewaking_last_session_duration") is None
     assert hass.states.get("sensor.waterbewaking_sessions_today").state == "1"
 
 

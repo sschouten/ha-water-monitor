@@ -22,6 +22,8 @@ class WaterSettingEntity(WaterMonitorEntity):
             platform,
         )
         self.setting = setting
+        # Advanced settings stay usable on dashboards but are hidden on the device page
+        self._attr_entity_registry_visible_default = not setting.advanced
 
     def _unit(self) -> str | None:
         unit = self.setting.unit

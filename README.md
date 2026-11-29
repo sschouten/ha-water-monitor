@@ -49,6 +49,10 @@ Water usage, tap sessions and leak detection for Home Assistant. It works with a
 
 All other settings (numbers, times, on/off switches and choices) are **configuration entities** of the Waterbewaking device: `number.waterbewaking_*`, `time.waterbewaking_*`, `switch.waterbewaking_*` and `select.waterbewaking_*`. Change them on the device page or on a dashboard (the included dashboard has a Config tab). Changes apply immediately, without a reload. Settings you made in the options of an earlier version are taken over automatically.
 
+- **Sensitivity instead of numbers:** leak detection and toilet-leak detection each have one choice: low, normal, high or custom. Only with *custom* do you set the minutes and counts yourself; changing one of those numbers switches to *custom* automatically.
+- **Advanced settings** (about 30, such as margins, pauses, temperatures and boiler efficiency) are hidden on the device page but still work on dashboards.
+- **Prices:** set a price sensor under Configure › Price sensors and it is used; otherwise the fixed price setting is used.
+
 ### Notification examples
 
 | Action | Target |
@@ -76,7 +80,7 @@ Notification texts are in Dutch. If you want your own wording or language, leave
 | `sensor.waterbewaking_days_above_threshold` | Days in a row above the threshold |
 | `sensor.waterbewaking_current_session` | Litres of the running session (attributes `active`, `duration_s`, `hot_water`) |
 | `sensor.waterbewaking_last_session` | Litres of the last session; attribute `recent` holds 10 sessions |
-| `sensor.waterbewaking_last_session_duration` / `_flow` / `_hot_water` | Duration, average flow and % hot water |
+| `sensor.waterbewaking_last_session_duration` / `_flow` / `_hot_water` | Duration, average flow and % hot water (off by default; also attributes of `last_session`) |
 | `sensor.waterbewaking_sessions_today` | Number of sessions today; attribute `by_type` holds count and litres per type |
 | `sensor.waterbewaking_continuous_flow` / `_last_flow` | Minutes of uninterrupted flow, and the time of the last flow |
 | `binary_sensor.waterbewaking_water_running` | Water is running |
@@ -160,9 +164,9 @@ For one row per session, store the `waterbewaking_session` event with an automat
 
 [`dashboards/water-dashboard.yaml`](dashboards/water-dashboard.yaml) is a complete dark tablet-style dashboard. To use it, create a new dashboard, open **Edit › Raw configuration editor** and paste the YAML. It needs no changes.
 
-Tabs: **Water** (overview; tap a tile to open a pop-up with details), **Grafieken** (charts), **Tapbeurten** (sessions per type), **Kosten** (costs), **Bewaking** (monitoring and controls) and **Config** (all settings).
+Tabs: **Water** (overview; tap a tile to open a pop-up with details), **Grafieken** (charts), **Tapbeurten** (sessions per type), **Kosten** (costs) and **Config** (all settings, each with a short explanation and an ⓘ pop-up per group; parts fold open when a feature is on).
 
-Requires (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod and apexcharts-card.
+Requires (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod, apexcharts-card and fold-entity-row.
 
 The charts use the statistics of `sensor.waterbewaking_meter_reading`, which start at installation. For older history, replace it in the charts with your own meter sensor.
 

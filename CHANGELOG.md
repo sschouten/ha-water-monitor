@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased – Simpler
+
+- **Sensitivity** for leak detection and toilet-leak detection: low, normal, high or custom (`select.waterbewaking_leak_sensitivity`, `select.waterbewaking_toilet_sensitivity`). Existing values are migrated: defaults become *normal*, anything else *custom*.
+- **Price source is automatic:** a price sensor (Configure › Price sensors) is used when set, otherwise the fixed price. `select.waterbewaking_price_mode` and `select.waterbewaking_gas_price_mode` are removed.
+- About 30 **advanced settings** are hidden on the device page (still usable on dashboards).
+- `sensor.waterbewaking_last_session_duration`, `_flow` and `_hot_water` are **off by default** and switched off once on upgrade; the values remain attributes of `sensor.waterbewaking_last_session`.
+- Dashboard: Bewaking tab removed (part of the Water tab and pop-ups). The Config tab shows a short explanation under every setting, an ⓘ pop-up per group, and parts that fold open when a feature is on. Now also requires fold-entity-row.
+- Code split into smaller modules (costs, recognition, report).
+
+
 ## 1.4.0 – Insight and costs
 
 - New: **water costs** today, this month and this year (`sensor.waterbewaking_cost_today`, `_cost_month`, `_cost_year`). Choose a fixed price per m³ or a price sensor; the yearly fixed charge is added pro rata. `sensor.waterbewaking_water_price` shows the current price.

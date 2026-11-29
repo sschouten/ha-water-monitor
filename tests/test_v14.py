@@ -72,7 +72,7 @@ async def test_price_sensor_prices_each_increase(
     await hass.config.async_set_time_zone("Europe/Amsterdam")
     freezer.move_to("2026-11-29 08:00:00+01:00")
     hass.states.async_set(WATER_PRICE, "1.5", {"unit_of_measurement": "€/m³"})
-    await _setup(hass, options={"price_mode": "sensor", "water_price_entity": WATER_PRICE})
+    await _setup(hass, options={"water_price_entity": WATER_PRICE})
     await _step(hass, freezer, 60, meter=100.100)
     assert float(_state(hass, "cost_today").state) == pytest.approx(0.15)
     hass.states.async_set(WATER_PRICE, "3.0", {"unit_of_measurement": "€/m³"})
@@ -170,7 +170,7 @@ async def test_costs_survive_reload(
     await hass.config.async_set_time_zone("Europe/Amsterdam")
     freezer.move_to("2026-11-29 08:00:00+01:00")
     hass.states.async_set(WATER_PRICE, "1.0", {"unit_of_measurement": "€/m³"})
-    entry = await _setup(hass, options={"price_mode": "sensor", "water_price_entity": WATER_PRICE})
+    entry = await _setup(hass, options={"water_price_entity": WATER_PRICE})
     await _step(hass, freezer, 60, meter=100.100)
     hass.states.async_set(WATER_PRICE, "3.0", {"unit_of_measurement": "€/m³"})
     await _step(hass, freezer, 60)
@@ -315,3 +315,49 @@ async def test_report_parts_can_be_switched_off(
     assert "Verbruik" not in text and "Tapbeurten" not in text
     assert "Meldingen: geen" in text
     assert "Kosten" not in text  # no price configured
+
+
+async def test_sensitivity_presets(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _setup(hass)
+    monitor = entry.runtime_data
+    assert hass.states.get("select.waterbewaking_leak_sensitivity").state == "normal"
+    assert monitor.leak_duration.total_seconds() == 30 * 60
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": "select.waterbewaking_leak_sensitivity", "option": "high"}, blocking=True,
+    )
+    assert monitor.leak_duration.total_seconds() == 15 * 60
+    assert monitor.away_leak_duration.total_seconds() == 3 * 60
+    # Changing a number the level controls switches to custom, keeping the other values
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.waterbewaking_leak_duration", "value": 20},
+        blocking=True,
+    )
+    assert hass.states.get("select.waterbewaking_leak_sensitivity").state == "custom"
+    assert monitor.leak_duration.total_seconds() == 20 * 60
+    assert monitor.away_leak_duration.total_seconds() == 3 * 60
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": "select.waterbewaking_toilet_sensitivity", "option": "low"}, blocking=True,
+    )
+    assert monitor.opt("toilet_repeat") == 6
+
+
+async def test_migrated_custom_values_become_custom_level(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _setup(hass, options={"leak_duration": 45})
+    assert entry.runtime_data.opt("leak_sensitivity") == "custom"
+    assert entry.runtime_data.leak_duration.total_seconds() == 45 * 60
+    assert entry.runtime_data.opt("toilet_sensitivity") == "normal"
+
+
+async def test_price_sensor_wins_over_fixed_price(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    hass.states.async_set(WATER_PRICE, "3.0", {"unit_of_measurement": "€/m³"})
+    entry = await _setup(hass, options={"water_price": 2.0, "water_price_entity": WATER_PRICE})
+    assert entry.runtime_data.water_price == 3.0
+    assert hass.states.get("select.waterbewaking_price_mode") is None

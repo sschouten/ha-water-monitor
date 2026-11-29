@@ -120,6 +120,25 @@ CONF_REPORT_SESSIONS = "report_sessions"
 CONF_REPORT_ALERTS = "report_alerts"
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
+# Sensitivity presets: one choice instead of several numbers
+CONF_LEAK_SENSITIVITY = "leak_sensitivity"
+CONF_TOILET_SENSITIVITY = "toilet_sensitivity"
+CUSTOM = "custom"
+SENSITIVITIES = ("low", "normal", "high", CUSTOM)
+PRESETS: dict[str, dict[str, dict[str, float]]] = {
+    CONF_LEAK_SENSITIVITY: {
+        "low": {"leak_duration": 60, "away_leak_duration": 15},
+        "normal": {"leak_duration": 30, "away_leak_duration": 5},
+        "high": {"leak_duration": 15, "away_leak_duration": 3},
+    },
+    CONF_TOILET_SENSITIVITY: {
+        "low": {"toilet_repeat": 6, "toilet_window": 45, "toilet_tolerance": 0.5},
+        "normal": {"toilet_repeat": 4, "toilet_window": 60, "toilet_tolerance": 1.0},
+        "high": {"toilet_repeat": 3, "toilet_window": 90, "toilet_tolerance": 1.5},
+    },
+}
+PRESET_KEYS = {key: sel for sel, levels in PRESETS.items() for key in levels["normal"]}
+
 # Physics for the calculated gas use of a shower
 WATER_HEAT_KJ_PER_L_K = 4.186
 GAS_MJ_PER_M3 = 35.17  # Dutch natural gas, gross calorific value (bovenwaarde)
@@ -197,6 +216,8 @@ DEFAULTS: dict[str, object] = {
     CONF_REPORT_COSTS: True,
     CONF_REPORT_SESSIONS: True,
     CONF_REPORT_ALERTS: True,
+    CONF_LEAK_SENSITIVITY: "normal",
+    CONF_TOILET_SENSITIVITY: "normal",
 }
 
 DEFAULT_NAME = "Waterbewaking"

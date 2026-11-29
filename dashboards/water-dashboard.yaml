@@ -2,12 +2,12 @@
 # Create a new dashboard > Edit > Raw configuration editor > paste this YAML.
 # Nieuw dashboard > Bewerken > Ruwe configuratie-editor > plak deze YAML.
 #
-# Requires / vereist (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod, apexcharts-card.
+# Requires / vereist (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod, apexcharts-card, fold-entity-row.
 # Uses only waterbewaking_* entities, no changes needed.
 # Gebruikt alleen waterbewaking_*-entiteiten, aanpassen is niet nodig.
 #
 # Tabs: Water (overview, tap a tile for a pop-up / tik op een tegel voor een pop-up), Grafieken,
-# Tapbeurten, Kosten, Bewaking, Config (all settings / alle instellingen).
+# Tapbeurten, Kosten, Config (all settings with explanation / alle instellingen met uitleg).
 #
 # Tip: the charts use the statistics of sensor.waterbewaking_meter_reading, which start
 # at installation. For older history, replace it in the charts with your own meter sensor.
@@ -1064,12 +1064,24 @@ views:
       entities:
       - entity: sensor.waterbewaking_last_session
         name: Liters
-      - entity: sensor.waterbewaking_last_session_duration
+      - type: attribute
+        entity: sensor.waterbewaking_last_session
+        attribute: duration
         name: Duur
-      - entity: sensor.waterbewaking_last_session_flow
+        suffix: ' s'
+        icon: mdi:timer-outline
+      - type: attribute
+        entity: sensor.waterbewaking_last_session
+        attribute: avg_flow
         name: Gemiddelde stroming
-      - entity: sensor.waterbewaking_last_session_hot_water
+        suffix: ' L/min'
+        icon: mdi:water-pump
+      - type: attribute
+        entity: sensor.waterbewaking_last_session
+        attribute: hot_water_pct
         name: Warm water
+        suffix: ' %'
+        icon: mdi:water-thermometer
       - entity: sensor.waterbewaking_sessions_today
         name: Tapbeurten vandaag
       - entity: sensor.waterbewaking_current_session
@@ -1243,169 +1255,6 @@ views:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
       view_layout:
         grid-column: span 2
-- title: Bewaking
-  path: bewaking
-  icon: mdi:shield-check
-  type: panel
-  background: 'radial-gradient(circle at 25% 15%, #0c2a43 0%, #0b1120 55%, #04060c 100%) fixed'
-  cards:
-  - type: custom:layout-card
-    layout_type: custom:grid-layout
-    layout:
-      grid-template-columns: repeat(4, minmax(0, 1fr))
-      grid-gap: 10px
-      margin: 8px 8px 0 8px
-      align-items: start
-      mediaquery:
-        '(max-width: 1100px)':
-          grid-template-columns: repeat(2, minmax(0, 1fr))
-        '(max-width: 600px)':
-          grid-template-columns: minmax(0, 1fr)
-    cards:
-    - type: markdown
-      text_only: true
-      content: '## 🛡️ Bewaking'
-      card_mod:
-        style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
-      view_layout:
-        grid-column: 1 / -1
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: binary_sensor.waterbewaking_water_running
-        name: Water loopt
-      - entity: sensor.waterbewaking_continuous_flow
-        name: Onafgebroken stroming
-      - entity: sensor.waterbewaking_last_flow
-        name: Laatste stroming
-        format: relative
-      - entity: binary_sensor.waterbewaking_leak
-        name: Lekkage
-      - entity: binary_sensor.waterbewaking_night_window
-        name: Nachtbewaking
-      - entity: binary_sensor.waterbewaking_toilet_leak
-        name: Lekkend toilet
-      - entity: binary_sensor.waterbewaking_abnormal_usage
-        name: Afwijkend verbruik
-      - entity: sensor.waterbewaking_days_above_threshold
-        name: Dagen boven drempel
-      - entity: binary_sensor.waterbewaking_meter_ok
-        name: Watermeter bereikbaar
-      - entity: binary_sensor.waterbewaking_away
-        name: Afwezig
-      - entity: binary_sensor.waterbewaking_excluded_usage
-        name: Bekend verbruik actief
-      - entity: binary_sensor.waterbewaking_frost
-        name: Vorst
-      title: Status
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      view_layout:
-        grid-column: span 2
-    - type: vertical-stack
-      cards:
-      - type: custom:apexcharts-card
-        header:
-          show: true
-          title: Stroming · 24 uur (L/min)
-        graph_span: 24h
-        apex_config:
-          chart:
-            height: 240
-            background: transparent
-            foreColor: '#cbd5e1'
-          theme:
-            mode: dark
-          grid:
-            borderColor: rgba(255,255,255,0.07)
-          fill:
-            type: gradient
-            gradient:
-              opacityFrom: 0.5
-              opacityTo: 0.05
-        series:
-        - entity: sensor.waterbewaking_flow
-          name: Stroming
-          type: area
-          color: '#22d3ee'
-          curve: stepline
-          stroke_width: 2
-          float_precision: 1
-        - entity: binary_sensor.waterbewaking_leak
-          name: Lekalarm
-          type: line
-          color: '#ef4444'
-          curve: stepline
-          stroke_width: 2
-          transform: 'return x === ''on'' ? 1 : 0;'
-        card_mod:
-          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
-        view_layout:
-          grid-column: span 1
-      - type: grid
-        columns: 5
-        square: false
-        cards:
-        - type: custom:button-card
-          template: wm_knop
-          name: '[[[ return entity.state === ''on'' ? ''Vakantie aan'' : ''Vakantie''; ]]]'
-          icon: mdi:palm-tree
-          variables:
-            kleur: '[[[ return entity.state === ''on'' ? ''#22d3ee'' : ''#94a3b8''; ]]]'
-          tap_action:
-            action: toggle
-          entity: switch.waterbewaking_vacation
-        - type: custom:button-card
-          template: wm_knop
-          name: '[[[ return entity.state === ''on'' ? ''Stop lektest'' : ''Lektest''; ]]]'
-          icon: mdi:test-tube
-          variables:
-            kleur: '#a855f7'
-          tap_action:
-            action: toggle
-            confirmation:
-              text: Lekalarm 5 minuten simuleren en een TEST-melding sturen? De hoofdkraan wordt niet bediend.
-          entity: switch.waterbewaking_leak_test
-        - type: custom:button-card
-          template: wm_knop
-          name: Testmelding
-          icon: mdi:message-badge-outline
-          variables:
-            kleur: '#22c55e'
-          tap_action:
-            action: perform-action
-            perform_action: button.press
-            target:
-              entity_id: button.waterbewaking_test_notification
-        - type: custom:button-card
-          template: wm_knop
-          name: Weekrapport
-          icon: mdi:file-chart
-          variables:
-            kleur: '#eab308'
-          tap_action:
-            action: perform-action
-            perform_action: button.press
-            target:
-              entity_id: button.waterbewaking_send_report
-            confirmation:
-              text: Het weekrapport nu versturen?
-        - type: custom:button-card
-          template: wm_knop
-          name: Alarmen resetten
-          icon: mdi:bell-off-outline
-          variables:
-            kleur: '#f97316'
-          tap_action:
-            action: perform-action
-            perform_action: button.press
-            target:
-              entity_id: button.waterbewaking_reset_alarm
-            confirmation:
-              text: Teller afwijkend verbruik en toilet-alarm resetten?
-      view_layout:
-        grid-column: span 2
 - title: Config
   path: config
   icon: mdi:cog
@@ -1432,213 +1281,806 @@ views:
         style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
       view_layout:
         grid-column: 1 / -1
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: switch.waterbewaking_notify_night_leak
-        name: 'Melden: lek ''s nachts'
-      - entity: switch.waterbewaking_notify_abnormal
-        name: 'Melden: afwijkend verbruik'
-      - entity: switch.waterbewaking_notify_toilet
-        name: 'Melden: lekkend toilet'
-      - entity: switch.waterbewaking_notify_health
-        name: 'Melden: meter onbereikbaar'
-      - entity: switch.waterbewaking_notify_away
-        name: 'Melden: stroming bij afwezigheid'
-      - entity: switch.waterbewaking_notify_frost
-        name: 'Melden: vorst'
-      - entity: switch.waterbewaking_vacation_report
-        name: Dagelijks vakantiebericht
-      - entity: button.waterbewaking_test_notification
-        name: Testmelding sturen
-      title: Meldingen
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:bell
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: switch.waterbewaking_report_enabled
-        name: Weekrapport
-      - entity: select.waterbewaking_report_weekday
-        name: 'Weekrapport: dag'
-      - entity: time.waterbewaking_report_time
-        name: 'Weekrapport: tijd'
-      - entity: switch.waterbewaking_report_usage
-        name: 'Weekrapport: verbruik'
-      - entity: switch.waterbewaking_report_costs
-        name: 'Weekrapport: kosten'
-      - entity: switch.waterbewaking_report_sessions
-        name: 'Weekrapport: tapbeurten'
-      - entity: switch.waterbewaking_report_alerts
-        name: 'Weekrapport: meldingen'
-      - entity: button.waterbewaking_send_report
-        name: Weekrapport nu sturen
-      title: Weekrapport
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:file-chart
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: time.waterbewaking_night_start
-        name: Start nachtbewaking
-      - entity: time.waterbewaking_night_end
-        name: Einde nachtbewaking
-      - entity: number.waterbewaking_flow_window
-        name: Water telt als lopend gedurende
-      - entity: number.waterbewaking_leak_duration
-        name: Onafgebroken stroming voor lek
-      - entity: number.waterbewaking_health_grace
-        name: Meter onbereikbaar voor alarm
-      - entity: number.waterbewaking_away_leak_duration
-        name: Stroming bij afwezigheid voor alarm
-      - entity: number.waterbewaking_exclude_grace
-        name: 'Bekend verbruik: nog uitsluiten na stoppen'
-      - entity: number.waterbewaking_frost_temp
-        name: Vorst onder
-      title: Lekdetectie
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:pipe-leak
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: number.waterbewaking_alarm_percentage
-        name: Alarmdrempel boven gemiddelde
-      - entity: number.waterbewaking_alarm_days
-        name: Dagen boven drempel voor alarm
-      - entity: select.waterbewaking_threshold_mode
-        name: Drempel gebaseerd op
-      - entity: number.waterbewaking_reference_days
-        name: Dagen in voortschrijdend gemiddelde
-      - entity: number.waterbewaking_weekday_weeks
-        name: Weken voor weekdaggemiddelde
-      - entity: time.waterbewaking_check_time
-        name: Tijd dagelijkse controle
-      title: Dagverbruik
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:chart-bell-curve-cumulative
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: select.waterbewaking_washer_entity
-        name: Vermogenssensor wasmachine
-      - entity: number.waterbewaking_washer_power
-        name: Wasmachine aan boven
-      - entity: select.waterbewaking_dishwasher_entity
-        name: Vermogenssensor vaatwasser
-      - entity: number.waterbewaking_dishwasher_power
-        name: Vaatwasser aan boven
-      - entity: number.waterbewaking_appliance_grace
-        name: Pauze apparaat toegestaan
-      - entity: number.waterbewaking_flush_min_volume
-        name: 'Toiletspoeling: minimaal'
-      - entity: number.waterbewaking_flush_max_volume
-        name: 'Toiletspoeling: maximaal'
-      - entity: number.waterbewaking_flush_max_duration
-        name: 'Toiletspoeling: maximale duur'
-      title: Herkenning tapbeurten
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:water-sync
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: select.waterbewaking_price_mode
-        name: Bron waterprijs
-      - entity: number.waterbewaking_water_price
-        name: Waterprijs (vast)
-      - entity: number.waterbewaking_water_fixed_yearly
-        name: Vastrecht per jaar
-      - entity: select.waterbewaking_gas_price_mode
-        name: Bron gasprijs
-      - entity: number.waterbewaking_gas_price
-        name: Gasprijs (vast)
-      title: Kosten
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:cash
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: number.waterbewaking_shower_min_volume
-        name: 'Douche: minimaal volume'
-      - entity: number.waterbewaking_shower_min_duration
-        name: 'Douche: minimale duur'
-      - entity: number.waterbewaking_shower_min_hot
-        name: 'Douche: minimaal warm water'
-      - entity: select.waterbewaking_gas_mode
-        name: Gasverbruik per douchebeurt
-      - entity: number.waterbewaking_cold_temp
-        name: Temperatuur koud water
-      - entity: number.waterbewaking_shower_temp
-        name: Douchetemperatuur
-      - entity: number.waterbewaking_boiler_efficiency
-        name: Rendement ketel
-      - entity: number.waterbewaking_gas_meter_delay
-        name: Gasmeter uitlezen na douche
-      title: Douche
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:shower-head
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: number.waterbewaking_gap_tolerance
-        name: Pauze binnen één tapbeurt
-      - entity: number.waterbewaking_min_session_volume
-        name: Minimale tapbeurt
-      - entity: switch.waterbewaking_toilet_enabled
-        name: Lekkend toilet detecteren
-      - entity: switch.waterbewaking_toilet_only_night
-        name: 'Toiletlek: alleen ''s nachts'
-      - entity: number.waterbewaking_toilet_min_volume
-        name: 'Toiletlek: minimale bijvulling'
-      - entity: number.waterbewaking_toilet_max_volume
-        name: 'Toiletlek: maximale bijvulling'
-      - entity: number.waterbewaking_toilet_tolerance
-        name: 'Toiletlek: marge voor gelijk'
-      - entity: number.waterbewaking_toilet_repeat
-        name: 'Toiletlek: aantal gelijke bijvullingen'
-      - entity: number.waterbewaking_toilet_window
-        name: 'Toiletlek: binnen'
-      - entity: number.waterbewaking_toilet_clear
-        name: 'Toiletlek: wissen na'
-      title: Tapbeurten & lekkend toilet
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:toilet
-    - type: entities
-      show_header_toggle: false
-      state_color: true
-      entities:
-      - entity: switch.waterbewaking_valve_on_leak
-        name: Hoofdkraan dicht bij lek 's nachts
-      - entity: switch.waterbewaking_valve_on_toilet
-        name: Hoofdkraan dicht bij lekkend toilet
-      - entity: switch.waterbewaking_valve_on_away
-        name: Hoofdkraan dicht bij stroming tijdens afwezigheid
-      - entity: button.waterbewaking_reset_alarm
-        name: Alarmen resetten
-      - entity: button.waterbewaking_refresh_statistics
-        name: Statistiek verversen
-      title: Hoofdkraan
-      card_mod:
-        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-      icon: mdi:valve
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Meldingen
+        icon: mdi:bell
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-meldingen'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: switch.waterbewaking_notify_night_leak
+            name: Lek 's nachts
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding als het water \''s nachts lang onafgebroken loopt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_notify_abnormal
+            name: Afwijkend verbruik
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding als je een paar dagen achter elkaar veel meer gebruikt dan normaal.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_notify_toilet
+            name: Lekkend toilet
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding bij herhaalde kleine, gelijke bijvullingen (lekkende vlotter).''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_notify_health
+            name: Meter onbereikbaar
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding als de watermeter een tijd geen waarde meer stuurt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_notify_away
+            name: Stroming bij afwezigheid
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding als er water loopt terwijl niemand thuis is of in vakantiemodus.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_notify_frost
+            name: Vorst
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding bij vorst, en als de buitenkraan dan nog open staat.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_vacation_report
+            name: Dagelijks vakantiebericht
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''In vakantiemodus elke ochtend een kort bericht dat alles in orde is.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: button.waterbewaking_test_notification
+            name: Testmelding sturen
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Stuurt nu een testbericht, om de meldingsactie te controleren.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Weekrapport
+        icon: mdi:file-chart
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-weekrapport'
+      - type: entities
+        state_color: true
+        entities:
+        - entity: switch.waterbewaking_report_enabled
+          name: Weekrapport
+          secondary_info: last-changed
+          card_mod:
+            style:
+              hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Stuurt elke week een overzicht via je meldingsactie.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: conditional
+          conditions:
+          - entity: switch.waterbewaking_report_enabled
+            state: 'on'
+          row:
+            type: custom:fold-entity-row
+            open: true
+            head:
+              type: section
+              label: Instellingen
+            entities:
+            - entity: select.waterbewaking_report_weekday
+              name: Dag
+              card_mod:
+                style: ':host { display: block; } :host::after { content: ''Op welke dag het rapport komt.''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+            - entity: time.waterbewaking_report_time
+              name: Tijd
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Hoe laat het rapport komt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: switch.waterbewaking_report_usage
+              name: Verbruik
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Liters van de afgelopen week, gemiddeld per dag en t.o.v. de week ervoor.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: switch.waterbewaking_report_costs
+              name: Kosten
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Waterkosten van de week (incl. vastrecht) en de douchekosten.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: switch.waterbewaking_report_sessions
+              name: Tapbeurten
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Aantal en liters per soort: douche, toilet, wasmachine enz.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: switch.waterbewaking_report_alerts
+              name: Meldingen
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Welke alarmen er die week waren.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: button.waterbewaking_send_report
+              name: Nu sturen
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Stuurt het rapport over de laatste 7 dagen meteen.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Lekdetectie
+        icon: mdi:pipe-leak
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-lek'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: select.waterbewaking_leak_sensitivity
+            name: Gevoeligheid
+            card_mod:
+              style: ':host { display: block; } :host::after { content: ''Hoog = sneller alarm (15 min, afwezig 3 min). Normaal = 30 en 5 min. Laag = 60 en 15 min. Eigen = zelf instellen.''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+          - type: conditional
+            conditions:
+            - &id001
+              entity: select.waterbewaking_leak_sensitivity
+              state: custom
+            row:
+              entity: number.waterbewaking_leak_duration
+              name: Onafgebroken stroming voor lek
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zoveel minuten onafgebroken stroming \''s nachts geeft een lekalarm.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - type: conditional
+            conditions:
+            - *id001
+            row:
+              entity: number.waterbewaking_away_leak_duration
+              name: Stroming bij afwezigheid
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zoveel minuten stroming als niemand thuis is geeft een alarm.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: time.waterbewaking_night_start
+            name: Start nachtbewaking
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Vanaf deze tijd geldt de nachtbewaking.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: time.waterbewaking_night_end
+            name: Einde nachtbewaking
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Tot deze tijd geldt de nachtbewaking.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_frost_temp
+            name: Vorst onder
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Onder deze buitentemperatuur geldt vorst (alleen met buitentemperatuur-sensor).''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: custom:fold-entity-row
+          open: false
+          head:
+            type: section
+            label: Geavanceerd
+          entities:
+          - entity: number.waterbewaking_flow_window
+            name: Water telt als lopend
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Na de laatste meterpuls telt het water nog zo lang als lopend. Afstemmen op je meter.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_health_grace
+            name: Meter onbereikbaar na
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zo lang mag de meter stil zijn voordat hij als offline telt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_exclude_grace
+            name: 'Bekend verbruik: nalooptijd'
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zo lang na het stoppen van een sproeier of jacuzzi telt water nog als bekend verbruik.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Dagverbruik
+        icon: mdi:chart-bell-curve-cumulative
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-dagverbruik'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: number.waterbewaking_alarm_percentage
+            name: Alarmdrempel
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zoveel procent boven het gemiddelde telt een dag als te hoog.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_alarm_days
+            name: Dagen boven drempel
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Na zoveel te hoge dagen achter elkaar komt er een melding.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: select.waterbewaking_threshold_mode
+            name: Gemiddelde
+            card_mod:
+              style: ':host { display: block; } :host::after { content: ''Voortschrijdend = de laatste dagen. Zelfde weekdag = alleen bijv. de vorige maandagen.''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+        - type: custom:fold-entity-row
+          open: false
+          head:
+            type: section
+            label: Geavanceerd
+          entities:
+          - type: conditional
+            conditions:
+            - entity: select.waterbewaking_threshold_mode
+              state: rolling
+            row:
+              entity: number.waterbewaking_reference_days
+              name: Aantal dagen
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Over zoveel dagen wordt het voortschrijdend gemiddelde berekend.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - type: conditional
+            conditions:
+            - entity: select.waterbewaking_threshold_mode
+              state: weekday
+            row:
+              entity: number.waterbewaking_weekday_weeks
+              name: Aantal weken
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Over zoveel dezelfde weekdagen wordt het gemiddelde berekend.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: time.waterbewaking_check_time
+            name: Tijd dagcontrole
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Op dit moment wordt de vorige dag beoordeeld.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Lekkend toilet
+        icon: mdi:toilet
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-toilet'
+      - type: entities
+        state_color: true
+        entities:
+        - entity: switch.waterbewaking_toilet_enabled
+          name: Lekkend toilet detecteren
+          secondary_info: last-changed
+          card_mod:
+            style:
+              hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Let op herhaalde kleine, gelijke bijvullingen van de stortbak.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: conditional
+          conditions:
+          - &id003
+            entity: switch.waterbewaking_toilet_enabled
+            state: 'on'
+          row:
+            type: custom:fold-entity-row
+            open: true
+            head:
+              type: section
+              label: Instellingen
+            entities:
+            - entity: switch.waterbewaking_toilet_only_night
+              name: Alleen 's nachts
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Alleen tijdens de nachtbewaking zoeken, minder kans op vals alarm.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: select.waterbewaking_toilet_sensitivity
+              name: Gevoeligheid
+              card_mod:
+                style: ':host { display: block; } :host::after { content: ''Hoog = 3 gelijke bijvullingen binnen 90 min. Normaal = 4 binnen 60 min. Laag = 6 binnen 45 min. Eigen = zelf instellen.''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+            - type: conditional
+              conditions:
+              - &id002
+                entity: select.waterbewaking_toilet_sensitivity
+                state: custom
+              row:
+                entity: number.waterbewaking_toilet_repeat
+                name: Aantal gelijke bijvullingen
+                secondary_info: last-changed
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zoveel gelijke kleine bijvullingen geven een alarm.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - type: conditional
+              conditions:
+              - *id002
+              row:
+                entity: number.waterbewaking_toilet_window
+                name: Binnen
+                secondary_info: last-changed
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''De bijvullingen moeten binnen deze tijd vallen.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - type: conditional
+              conditions:
+              - *id002
+              row:
+                entity: number.waterbewaking_toilet_tolerance
+                name: Marge voor gelijk
+                secondary_info: last-changed
+                card_mod:
+                  style:
+                    hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zoveel liter mogen de bijvullingen van elkaar verschillen.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: conditional
+          conditions:
+          - *id003
+          row:
+            type: custom:fold-entity-row
+            open: false
+            head:
+              type: section
+              label: Geavanceerd
+            entities:
+            - entity: number.waterbewaking_toilet_min_volume
+              name: Kleinste bijvulling
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Kleinere tapbeurten tellen niet mee.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: number.waterbewaking_toilet_max_volume
+              name: Grootste bijvulling
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Grotere tapbeurten (een gewone spoeling) tellen niet mee.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+            - entity: number.waterbewaking_toilet_clear
+              name: Alarm wissen na
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zonder nieuwe bijvullingen gaat het alarm na deze tijd uit.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Herkenning tapbeurten
+        icon: mdi:water-sync
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-herkenning'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: select.waterbewaking_washer_entity
+            name: Wasmachine-stekker
+            card_mod:
+              style: ':host { display: block; } :host::after { content: ''Vermogenssensor van de slimme stekker van de wasmachine.''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+          - type: conditional
+            conditions:
+            - entity: select.waterbewaking_washer_entity
+              state_not: none
+            row:
+              entity: number.waterbewaking_washer_power
+              name: Wasmachine aan boven
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Boven dit vermogen draait de wasmachine.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: select.waterbewaking_dishwasher_entity
+            name: Vaatwasser-stekker
+            card_mod:
+              style: ':host { display: block; } :host::after { content: ''Vermogenssensor van de slimme stekker van de vaatwasser.''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+          - type: conditional
+            conditions:
+            - entity: select.waterbewaking_dishwasher_entity
+              state_not: none
+            row:
+              entity: number.waterbewaking_dishwasher_power
+              name: Vaatwasser aan boven
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Boven dit vermogen draait de vaatwasser.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: custom:fold-entity-row
+          open: false
+          head:
+            type: section
+            label: Geavanceerd
+          entities:
+          - entity: number.waterbewaking_appliance_grace
+            name: Pauze apparaat
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zo lang mag een apparaat midden in een programma stil liggen.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_flush_min_volume
+            name: Toiletspoeling vanaf
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Een koude tapbeurt vanaf zoveel liter kan een spoeling zijn.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_flush_max_volume
+            name: Toiletspoeling tot
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Een koude tapbeurt tot zoveel liter kan een spoeling zijn.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_flush_max_duration
+            name: Spoeling hooguit
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Een spoeling duurt niet langer dan dit.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_gap_tolerance
+            name: Pauze binnen een tapbeurt
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zo lang mag het water stoppen zonder dat er een nieuwe tapbeurt begint.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_min_session_volume
+            name: Kleinste tapbeurt
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Kleinere tapbeurten worden niet bewaard.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Kosten
+        icon: mdi:cash
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-kosten'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: number.waterbewaking_water_price
+            name: Waterprijs per m³
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Vaste prijs incl. belasting op leidingwater en btw. Met een prijs-sensor (Configureren) wordt die gebruikt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_water_fixed_yearly
+            name: Vastrecht per jaar
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Telt per dag naar rato mee in de kosten.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_gas_price
+            name: Gasprijs per m³
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Voor de douchekosten. Met een gasprijs-sensor (Configureren) wordt die gebruikt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Douche
+        icon: mdi:shower-head
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-douche'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: select.waterbewaking_gas_mode
+            name: Gas per douchebeurt
+            card_mod:
+              style: ':host { display: block; } :host::after { content: ''Berekend = uit liters en temperaturen. Gasmeter = verschil op je gasmeter (cv telt mee).''; display: block; font-size: 12px; color: var(--secondary-text-color); margin: 2px 0 6px 56px; }'
+          - type: conditional
+            conditions:
+            - &id004
+              entity: select.waterbewaking_gas_mode
+              state: calculated
+            row:
+              entity: number.waterbewaking_cold_temp
+              name: Koud water
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Temperatuur van het koude leidingwater.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - type: conditional
+            conditions:
+            - *id004
+            row:
+              entity: number.waterbewaking_shower_temp
+              name: Douchewater
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Temperatuur waarmee je doucht.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - type: conditional
+            conditions:
+            - *id004
+            row:
+              entity: number.waterbewaking_boiler_efficiency
+              name: Rendement ketel
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Hoeveel van het gas als warmte in het water komt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - type: conditional
+            conditions:
+            - entity: select.waterbewaking_gas_mode
+              state: meter
+            row:
+              entity: number.waterbewaking_gas_meter_delay
+              name: Gasmeter uitlezen na
+              secondary_info: last-changed
+              card_mod:
+                style:
+                  hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Gasmeters werken traag bij; zo lang na de douche wordt gemeten.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: custom:fold-entity-row
+          open: false
+          head:
+            type: section
+            label: Geavanceerd
+          entities:
+          - entity: number.waterbewaking_shower_min_volume
+            name: Douche vanaf
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Een warme tapbeurt telt als douche vanaf zoveel liter.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_shower_min_duration
+            name: Douche minstens
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''En als hij minstens zo lang duurt.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_shower_min_hot
+            name: Warm water minstens
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''En als de warmwater-sensor minstens zo\''n deel van de tijd aan stond.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+    - type: vertical-stack
+      cards:
+      - type: heading
+        heading: Hoofdkraan & onderhoud
+        icon: mdi:valve
+        heading_style: title
+        badges:
+        - type: button
+          icon: mdi:information-outline
+          tap_action:
+            action: navigate
+            navigation_path: '#uitleg-hoofdkraan'
+      - type: entities
+        state_color: true
+        entities:
+        - type: custom:fold-entity-row
+          open: true
+          head:
+            type: section
+            label: Instellingen
+          entities:
+          - entity: switch.waterbewaking_valve_on_leak
+            name: Dicht bij lek 's nachts
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Sluit de hoofdkraan automatisch bij een nachtelijk lek.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_valve_on_toilet
+            name: Dicht bij lekkend toilet
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Sluit de hoofdkraan automatisch bij een lekkend toilet.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: switch.waterbewaking_valve_on_away
+            name: Dicht bij stroming als je weg bent
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Sluit de hoofdkraan automatisch bij stroming tijdens afwezigheid.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        - type: custom:fold-entity-row
+          open: false
+          head:
+            type: section
+            label: Geavanceerd
+          entities:
+          - entity: button.waterbewaking_reset_alarm
+            name: Alarmen resetten
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zet de teller voor afwijkend verbruik en het toiletalarm terug.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: button.waterbewaking_refresh_statistics
+            name: Statistiek verversen
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Leest de dagwaarden opnieuw uit de statistiek.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+        card_mod:
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
     - type: markdown
       content: Bronnen (meter, stromings-, warmwater- en gasmeter-sensor, meldingsactie, aanwezigheid, bekend verbruik, buitentemperatuur, prijs-sensoren en hoofdkraan) stel je in via **Instellingen › Apparaten en diensten › Waterbewaking › Configureren**.
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: 1 / -1
+    - type: vertical-stack
+      cards:
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-meldingen'
+        name: 'Uitleg: Meldingen'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "Welke meldingen je krijgt via de meldingsactie (Configureren).\n\n**Lek 's nachts**  \nMelding als het water 's nachts lang onafgebroken loopt.\n\n**Afwijkend verbruik**  \nMelding als je een paar dagen achter elkaar veel meer gebruikt dan normaal.\n\n**Lekkend toilet**  \nMelding bij herhaalde kleine, gelijke bijvullingen (lekkende vlotter).\n\n**Meter onbereikbaar**  \nMelding als de watermeter een tijd geen waarde meer stuurt.\n\n**Stroming bij afwezigheid**  \nMelding als er water loopt terwijl niemand thuis is of in vakantiemodus.\n\n**Vorst**  \nMelding bij vorst, en als de buitenkraan dan nog open staat.\n\n**Dagelijks vakantiebericht**  \nIn vakantiemodus elke ochtend een kort bericht dat alles in orde is.\n\n**Testmelding sturen**  \nStuurt nu een testbericht, om de meldingsactie te controleren."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-weekrapport'
+        name: 'Uitleg: Weekrapport'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "**Weekrapport**  \nStuurt elke week een overzicht via je meldingsactie.\n\n**Dag**  \nOp welke dag het rapport komt.\n\n**Tijd**  \nHoe laat het rapport komt.\n\n**Verbruik**  \nLiters van de afgelopen week, gemiddeld per dag en t.o.v. de week ervoor.\n\n**Kosten**  \nWaterkosten van de week (incl. vastrecht) en de douchekosten.\n\n**Tapbeurten**  \nAantal en liters per soort: douche, toilet, wasmachine enz.\n\n**Meldingen**  \nWelke alarmen er die week waren.\n\n**Nu sturen**  \nStuurt het rapport over de laatste 7 dagen meteen."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-lek'
+        name: 'Uitleg: Lekdetectie'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "Kies een gevoeligheid; met Eigen stel je de minuten zelf in.\n\n**Gevoeligheid**  \nHoog = sneller alarm (15 min, afwezig 3 min). Normaal = 30 en 5 min. Laag = 60 en 15 min. Eigen = zelf instellen.\n\n**Onafgebroken stroming voor lek**  \nZoveel minuten onafgebroken stroming 's nachts geeft een lekalarm.\n\n**Stroming bij afwezigheid**  \nZoveel minuten stroming als niemand thuis is geeft een alarm.\n\n**Start nachtbewaking**  \nVanaf deze tijd geldt de nachtbewaking.\n\n**Einde nachtbewaking**  \nTot deze tijd geldt de nachtbewaking.\n\n**Vorst onder**  \nOnder deze buitentemperatuur geldt vorst (alleen met buitentemperatuur-sensor).\n\n**Water telt als lopend**  \nNa de laatste meterpuls telt het water nog zo lang als lopend. Afstemmen op je meter.\n\n**Meter onbereikbaar na**  \nZo lang mag de meter stil zijn voordat hij als offline telt.\n\n**Bekend verbruik: nalooptijd**  \nZo lang na het stoppen van een sproeier of jacuzzi telt water nog als bekend verbruik."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-dagverbruik'
+        name: 'Uitleg: Dagverbruik'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "**Alarmdrempel**  \nZoveel procent boven het gemiddelde telt een dag als te hoog.\n\n**Dagen boven drempel**  \nNa zoveel te hoge dagen achter elkaar komt er een melding.\n\n**Gemiddelde**  \nVoortschrijdend = de laatste dagen. Zelfde weekdag = alleen bijv. de vorige maandagen.\n\n**Aantal dagen**  \nOver zoveel dagen wordt het voortschrijdend gemiddelde berekend.\n\n**Aantal weken**  \nOver zoveel dezelfde weekdagen wordt het gemiddelde berekend.\n\n**Tijd dagcontrole**  \nOp dit moment wordt de vorige dag beoordeeld."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-toilet'
+        name: 'Uitleg: Lekkend toilet'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "**Lekkend toilet detecteren**  \nLet op herhaalde kleine, gelijke bijvullingen van de stortbak.\n\n**Alleen 's nachts**  \nAlleen tijdens de nachtbewaking zoeken, minder kans op vals alarm.\n\n**Gevoeligheid**  \nHoog = 3 gelijke bijvullingen binnen 90 min. Normaal = 4 binnen 60 min. Laag = 6 binnen 45 min. Eigen = zelf instellen.\n\n**Aantal gelijke bijvullingen**  \nZoveel gelijke kleine bijvullingen geven een alarm.\n\n**Binnen**  \nDe bijvullingen moeten binnen deze tijd vallen.\n\n**Marge voor gelijk**  \nZoveel liter mogen de bijvullingen van elkaar verschillen.\n\n**Kleinste bijvulling**  \nKleinere tapbeurten tellen niet mee.\n\n**Grootste bijvulling**  \nGrotere tapbeurten (een gewone spoeling) tellen niet mee.\n\n**Alarm wissen na**  \nZonder nieuwe bijvullingen gaat het alarm na deze tijd uit."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-herkenning'
+        name: 'Uitleg: Herkenning tapbeurten'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "Elke tapbeurt krijgt een soort: douche, toilet, wasmachine, vaatwasser, bekend verbruik of kraan/overig.\n\n**Wasmachine-stekker**  \nVermogenssensor van de slimme stekker van de wasmachine.\n\n**Wasmachine aan boven**  \nBoven dit vermogen draait de wasmachine.\n\n**Vaatwasser-stekker**  \nVermogenssensor van de slimme stekker van de vaatwasser.\n\n**Vaatwasser aan boven**  \nBoven dit vermogen draait de vaatwasser.\n\n**Pauze apparaat**  \nZo lang mag een apparaat midden in een programma stil liggen.\n\n**Toiletspoeling vanaf**  \nEen koude tapbeurt vanaf zoveel liter kan een spoeling zijn.\n\n**Toiletspoeling tot**  \nEen koude tapbeurt tot zoveel liter kan een spoeling zijn.\n\n**Spoeling hooguit**  \nEen spoeling duurt niet langer dan dit.\n\n**Pauze binnen een tapbeurt**  \nZo lang mag het water stoppen zonder dat er een nieuwe tapbeurt begint.\n\n**Kleinste tapbeurt**  \nKleinere tapbeurten worden niet bewaard."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-kosten'
+        name: 'Uitleg: Kosten'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "Prijzen incl. btw. Een prijs-sensor stel je in onder Configureren › Prijs-sensoren; die gaat dan voor.\n\n**Waterprijs per m³**  \nVaste prijs incl. belasting op leidingwater en btw. Met een prijs-sensor (Configureren) wordt die gebruikt.\n\n**Vastrecht per jaar**  \nTelt per dag naar rato mee in de kosten.\n\n**Gasprijs per m³**  \nVoor de douchekosten. Met een gasprijs-sensor (Configureren) wordt die gebruikt."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-douche'
+        name: 'Uitleg: Douche'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "**Gas per douchebeurt**  \nBerekend = uit liters en temperaturen. Gasmeter = verschil op je gasmeter (cv telt mee).\n\n**Koud water**  \nTemperatuur van het koude leidingwater.\n\n**Douchewater**  \nTemperatuur waarmee je doucht.\n\n**Rendement ketel**  \nHoeveel van het gas als warmte in het water komt.\n\n**Gasmeter uitlezen na**  \nGasmeters werken traag bij; zo lang na de douche wordt gemeten.\n\n**Douche vanaf**  \nEen warme tapbeurt telt als douche vanaf zoveel liter.\n\n**Douche minstens**  \nEn als hij minstens zo lang duurt.\n\n**Warm water minstens**  \nEn als de warmwater-sensor minstens zo'n deel van de tijd aan stond."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#uitleg-hoofdkraan'
+        name: 'Uitleg: Hoofdkraan & onderhoud'
+        icon: mdi:information-outline
+        cards:
+        - type: markdown
+          content: "De hoofdkraan zelf stel je in onder Configureren. Zonder hoofdkraan doen deze schakelaars niets.\n\n**Dicht bij lek 's nachts**  \nSluit de hoofdkraan automatisch bij een nachtelijk lek.\n\n**Dicht bij lekkend toilet**  \nSluit de hoofdkraan automatisch bij een lekkend toilet.\n\n**Dicht bij stroming als je weg bent**  \nSluit de hoofdkraan automatisch bij stroming tijdens afwezigheid.\n\n**Alarmen resetten**  \nZet de teller voor afwijkend verbruik en het toiletalarm terug.\n\n**Statistiek verversen**  \nLeest de dagwaarden opnieuw uit de statistiek."
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
       view_layout:
         grid-column: 1 / -1

@@ -20,7 +20,8 @@ from homeassistant.util import dt as dt_util
 
 from . import WaterMonitorConfigEntry
 from .entity import WaterMonitorEntity
-from .monitor import WaterMonitor, period_start
+from .monitor import WaterMonitor
+from .util import period_start
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -138,6 +139,7 @@ SENSORS: tuple[WaterSensorDescription, ...] = (
     ),
     WaterSensorDescription(
         key="last_session_duration",
+        entity_registry_enabled_default=False,
         translation_key="last_session_duration",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
@@ -147,6 +149,7 @@ SENSORS: tuple[WaterSensorDescription, ...] = (
     ),
     WaterSensorDescription(
         key="last_session_flow",
+        entity_registry_enabled_default=False,
         translation_key="last_session_flow",
         device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
         native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
@@ -230,6 +233,7 @@ SHOWER_SENSOR = WaterSensorDescription(
 
 HOT_WATER_SENSOR = WaterSensorDescription(
     key="last_session_hot_water",
+    entity_registry_enabled_default=False,
     translation_key="last_session_hot_water",
     native_unit_of_measurement=PERCENTAGE,
     suggested_display_precision=0,

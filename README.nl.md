@@ -48,6 +48,10 @@ Onder **Configureren** staan alleen de bronnen: stroming-, warmwater- en gasmete
 
 Alle andere instellingen (getallen, tijden, aan/uit-schakelaars en keuzes) zijn **configuratie-entiteiten** van het apparaat Waterbewaking: `number.waterbewaking_*`, `time.waterbewaking_*`, `switch.waterbewaking_*` en `select.waterbewaking_*`. Je past ze aan op de apparaatpagina of op een dashboard (het meegeleverde dashboard heeft een Config-tab). Wijzigingen werken direct, zonder herladen. Instellingen uit de opties van een eerdere versie worden automatisch overgenomen.
 
+- **Gevoeligheid in plaats van getallen:** lekdetectie en toiletlekdetectie hebben elk één keuze: laag, normaal, hoog of eigen. Alleen bij *eigen* stel je de minuten en aantallen zelf in; pas je een van die getallen aan, dan springt de keuze vanzelf op *eigen*.
+- **Geavanceerde instellingen** (zo'n 30, zoals marges, pauzes, temperaturen en ketelrendement) zijn verborgen op de apparaatpagina, maar werken gewoon op dashboards.
+- **Prijzen:** stel je onder Configureren › Prijs-sensoren een prijs-sensor in, dan wordt die gebruikt; anders de vaste prijs uit de instellingen.
+
 ### Voorbeelden van meldingen
 
 | Actie | Doel |
@@ -73,7 +77,7 @@ Alle andere instellingen (getallen, tijden, aan/uit-schakelaars en keuzes) zijn 
 | `sensor.waterbewaking_days_above_threshold` | Aantal dagen op rij boven de drempel |
 | `sensor.waterbewaking_current_session` | Liters van de lopende tapbeurt |
 | `sensor.waterbewaking_last_session` | Liters van de laatste tapbeurt; attribuut `recent` (10 tapbeurten) |
-| `sensor.waterbewaking_last_session_duration` / `_flow` / `_hot_water` | Duur, gemiddelde stroming en % warm water |
+| `sensor.waterbewaking_last_session_duration` / `_flow` / `_hot_water` | Duur, gemiddelde stroming en % warm water (standaard uit; staan ook als attribuut bij `last_session`) |
 | `sensor.waterbewaking_sessions_today` | Aantal tapbeurten vandaag; attribuut `by_type` met aantal en liters per soort |
 | `sensor.waterbewaking_continuous_flow` / `_last_flow` | Minuten onafgebroken stroming en tijdstip van de laatste stroming |
 | `binary_sensor.waterbewaking_water_running` | Water loopt |
@@ -144,10 +148,9 @@ Wil je één regel per tapbeurt? Sla het event `waterbewaking_session` op met ee
 - **Grafieken:** dag-, uur- en maandverbruik, stroming met lekalarm en de laatste 7 dagen
 - **Tapbeurten:** tapbeurten per soort, de laatste tapbeurten en douchebeurten
 - **Kosten:** kosten per dag, maand en jaar, met grafieken
-- **Bewaking:** status en bedieningsknoppen, waaronder de lektest
-- **Config:** alle instellingen
+- **Config:** alle instellingen, elk met korte uitleg en een ⓘ-pop-up per groep; onderdelen klappen open als een functie aan staat
 
-Het dashboard gebruikt alleen `waterbewaking_*`-entiteiten, dus aanpassen is niet nodig. Vereist (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod en apexcharts-card.
+Het dashboard gebruikt alleen `waterbewaking_*`-entiteiten, dus aanpassen is niet nodig. Vereist (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod, apexcharts-card en fold-entity-row.
 
 De grafieken gebruiken de statistiek van `sensor.waterbewaking_meter_reading`, die begint bij de installatie. Wil je oudere historie zien? Vervang die sensor dan in de grafieken door je eigen meter-sensor.
 

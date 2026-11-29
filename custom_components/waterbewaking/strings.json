@@ -79,7 +79,8 @@
               "gas_price_entity": "Gas price sensor (per m³)"
             },
             "data_description": {
-              "water_price_entity": "Only used when the water price source is set to 'Price sensor'. A price per litre is converted."
+              "water_price_entity": "Leave empty to use the fixed price from the settings. When a sensor is set, it is used instead. A price per litre is converted.",
+              "gas_price_entity": "Leave empty to use the fixed price from the settings. When a sensor is set, it is used instead. A price per litre is converted."
             }
           },
           "hoofdkraan": {
@@ -385,20 +386,6 @@
           "weekday": "Same weekday"
         }
       },
-      "price_mode": {
-        "name": "Water price source",
-        "state": {
-          "fixed": "Fixed price",
-          "sensor": "Price sensor"
-        }
-      },
-      "gas_price_mode": {
-        "name": "Gas price source",
-        "state": {
-          "fixed": "Fixed price",
-          "sensor": "Price sensor"
-        }
-      },
       "gas_mode": {
         "name": "Gas use per shower",
         "state": {
@@ -428,6 +415,24 @@
           "fri": "Friday",
           "sat": "Saturday",
           "sun": "Sunday"
+        }
+      },
+      "leak_sensitivity": {
+        "name": "Leak detection sensitivity",
+        "state": {
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "custom": "Custom"
+        }
+      },
+      "toilet_sensitivity": {
+        "name": "Toilet leak sensitivity",
+        "state": {
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High",
+          "custom": "Custom"
         }
       }
     },

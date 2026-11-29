@@ -10,7 +10,7 @@ from typing import Any
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_ON
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -21,46 +21,27 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
+from .costs import CostsMixin
+from .recognition import RecognitionMixin
+from .report import ReportMixin
 from .settings import SETTING_KEYS
+from .util import (
+    BAD_STATES,
+    MAX_SHOWERS_KEPT,
+    PERIODS,
+    _dt,
+    _iso,
+    _parse_time,
+    in_window,
+    period_key,
+    period_start,
+)
 from .const import (
-    CONF_APPLIANCE_GRACE,
-    CONF_DISHWASHER_ENTITY,
-    CONF_DISHWASHER_POWER,
-    CONF_FLUSH_MAX_DURATION,
-    CONF_FLUSH_MAX_VOLUME,
-    CONF_FLUSH_MIN_VOLUME,
-    CONF_REPORT_ALERTS,
-    CONF_REPORT_COSTS,
-    CONF_REPORT_ENABLED,
-    CONF_REPORT_SESSIONS,
+    CUSTOM,
+    PRESET_KEYS,
+    PRESETS,
     CONF_REPORT_TIME,
-    CONF_REPORT_USAGE,
-    CONF_REPORT_WEEKDAY,
-    CONF_WASHER_ENTITY,
-    CONF_WASHER_POWER,
-    NO_ENTITY,
-    SESSION_TYPES,
-    WEEKDAYS,
-    CONF_BOILER_EFFICIENCY,
-    CONF_COLD_TEMP,
-    CONF_GAS_METER_DELAY,
-    CONF_GAS_METER_ENTITY,
-    CONF_GAS_MODE,
-    CONF_GAS_PRICE,
-    CONF_GAS_PRICE_ENTITY,
-    CONF_GAS_PRICE_MODE,
-    CONF_PRICE_MODE,
-    CONF_SHOWER_MIN_DURATION,
-    CONF_SHOWER_MIN_HOT,
-    CONF_SHOWER_MIN_VOLUME,
-    CONF_SHOWER_TEMP,
-    CONF_WATER_FIXED_YEARLY,
-    CONF_WATER_PRICE,
-    CONF_WATER_PRICE_ENTITY,
     GAS_METER,
-    GAS_MJ_PER_M3,
-    PRICE_SENSOR,
-    WATER_HEAT_KJ_PER_L_K,
     CONF_AWAY_LEAK_DURATION,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXCLUDE_GRACE,
@@ -118,88 +99,8 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PERIODS = ("day", "week", "month", "year")
-MAX_SHOWERS_KEPT = 50
-BAD_STATES = (STATE_UNKNOWN, STATE_UNAVAILABLE, None, "")
 
-
-def _parse_time(value: str) -> time:
-    parsed = dt_util.parse_time(value)
-    if parsed is None:
-        raise ValueError(f"Invalid time: {value}")
-    return parsed
-
-
-TYPE_LABELS = {
-    "shower": "Douche",
-    "toilet": "Toilet",
-    "washer": "Wasmachine",
-    "dishwasher": "Vaatwasser",
-    "known": "Bekend verbruik",
-    "tap": "Kraan/overig",
-}
-ALERT_LABELS = {
-    "night_leak": "Lek 's nachts",
-    "toilet_leak": "Lekkend toilet",
-    "abnormal_usage": "Afwijkend verbruik",
-    "meter_unavailable": "Meter offline",
-    "away_leak": "Lek bij afwezigheid",
-    "frost": "Vorst",
-    "frost_tap_open": "Buitenkraan open bij vorst",
-}
-
-
-def _liters(value: float) -> str:
-    return f"{value:,.0f}".replace(",", ".")
-
-
-def _euro(value: float) -> str:
-    return f"{value:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
-
-
-def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value else None
-
-
-def _dt(value: str | None) -> datetime | None:
-    return dt_util.parse_datetime(value) if value else None
-
-
-def period_key(period: str, moment: datetime) -> str:
-    """Return a key identifying the period that contains moment (local time)."""
-    local = dt_util.as_local(moment)
-    if period == "day":
-        return local.date().isoformat()
-    if period == "week":
-        iso = local.isocalendar()
-        return f"{iso.year}-W{iso.week:02d}"
-    if period == "month":
-        return f"{local.year}-{local.month:02d}"
-    return str(local.year)
-
-
-def period_start(period: str, moment: datetime) -> datetime:
-    """Return the local start of the period that contains moment."""
-    local = dt_util.as_local(moment).date()
-    if period == "week":
-        local = local - timedelta(days=local.weekday())
-    elif period == "month":
-        local = local.replace(day=1)
-    elif period == "year":
-        local = local.replace(month=1, day=1)
-    return dt_util.start_of_local_day(local)
-
-
-def in_window(now_time: time, start: time, end: time) -> bool:
-    """Return True if now_time lies in [start, end), also across midnight."""
-    if start == end:
-        return False
-    if start < end:
-        return start <= now_time < end
-    return now_time >= start or now_time < end
-
-
-class WaterMonitor:
+class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
     """Tracks usage, sessions, averages and leaks for one water meter."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -265,6 +166,13 @@ class WaterMonitor:
     # ------------------------------------------------------------------ config
     @property
     def options(self) -> dict[str, Any]:
+        opts = self._raw_options()
+        for selector, levels in PRESETS.items():
+            if opts.get(selector) in levels:
+                opts.update(levels[opts[selector]])
+        return opts
+
+    def _raw_options(self) -> dict[str, Any]:
         return {**DEFAULTS, **self.entry.data, **self.entry.options, **self.settings}
 
     def setting(self, key: str) -> Any:
@@ -273,6 +181,12 @@ class WaterMonitor:
     async def async_set_setting(self, key: str, value: Any) -> None:
         """Change a setting from its configuration entity; applies without a reload."""
         costs_before = (self.costs_enabled, self.gas_enabled)
+        selector = PRESET_KEYS.get(key)
+        if selector is not None and self.opt(selector) != CUSTOM:
+            # Changing a number that a sensitivity level controls: switch to custom,
+            # starting from the values of the current level
+            self.settings.update(PRESETS[selector][self.opt(selector)])
+            self.settings[selector] = CUSTOM
         self.settings[key] = value
         await self._async_save()
         if key in ("check_time", "report_time"):
@@ -291,6 +205,18 @@ class WaterMonitor:
             if key not in self.settings and key in legacy:
                 self.settings[key] = legacy[key]
                 changed = True
+        for selector, levels in PRESETS.items():
+            if selector in self.settings:
+                continue
+            raw = self._raw_options()
+            current = {k: float(raw[k]) for k in levels["normal"]}
+            level = next(
+                (name for name, values in levels.items()
+                 if all(abs(current[k] - float(v)) < 1e-9 for k, v in values.items())),
+                CUSTOM,
+            )
+            self.settings[selector] = level
+            changed = True
         return changed
 
     def opt(self, key: str) -> Any:
@@ -510,6 +436,9 @@ class WaterMonitor:
         )
 
     @callback
+    def mark_dirty(self) -> None:
+        self._schedule_save()
+
     def _schedule_save(self) -> None:
         self.hass.async_create_task(self._async_save())
 
@@ -866,403 +795,6 @@ class WaterMonitor:
         if not record["excluded"]:
             self._toilet_check(now, record)
         self._schedule_save()
-
-    # ----------------------------------------------------------------- prices
-    def _price(self, mode_key: str, fixed_key: str, entity_key: str) -> float | None:
-        """Price per m³: a fixed price (None when 0) or the state of a price sensor."""
-        if self.opt(mode_key) == PRICE_SENSOR:
-            entity = self._entity(entity_key)
-            state = self.hass.states.get(entity) if entity else None
-            if state is None:
-                return None
-            try:
-                value = float(state.state)
-            except ValueError:
-                return None
-            unit = str(state.attributes.get("unit_of_measurement") or "").strip().lower()
-            if unit.endswith("/l"):
-                value *= 1000
-            return value
-        value = self._num(fixed_key)
-        return value if value > 0 else None
-
-    def _price_configured(self, mode_key: str, fixed_key: str, entity_key: str) -> bool:
-        if self.opt(mode_key) == PRICE_SENSOR:
-            return bool(self._entity(entity_key))
-        return self._num(fixed_key) > 0
-
-    @property
-    def water_price(self) -> float | None:
-        return self._price(CONF_PRICE_MODE, CONF_WATER_PRICE, CONF_WATER_PRICE_ENTITY)
-
-    @property
-    def gas_price(self) -> float | None:
-        return self._price(CONF_GAS_PRICE_MODE, CONF_GAS_PRICE, CONF_GAS_PRICE_ENTITY)
-
-    @property
-    def costs_enabled(self) -> bool:
-        return self._price_configured(CONF_PRICE_MODE, CONF_WATER_PRICE, CONF_WATER_PRICE_ENTITY)
-
-    @property
-    def gas_enabled(self) -> bool:
-        return self._price_configured(CONF_GAS_PRICE_MODE, CONF_GAS_PRICE, CONF_GAS_PRICE_ENTITY)
-
-    @property
-    def currency(self) -> str:
-        return self.hass.config.currency
-
-    # ------------------------------------------------------------------ costs
-    def _update_costs(self) -> None:
-        """Add the usage since the last update to each period, at the current price.
-
-        Works the same for a fixed price and a price sensor; usage while Home Assistant
-        was down is priced at the first price seen afterwards.
-        """
-        price = self.water_price
-        if price is None or self.reading is None:
-            return
-        for period in PERIODS:
-            used = self.usage(period)
-            start = self.period_starts.get(period)
-            if used is None or start is None:
-                continue
-            current = self.costs.get(period)
-            if current is None or current.get("key") != start["key"]:
-                if period == "day" and current is not None:
-                    # Keep the final costs of the finished day for the weekly report
-                    stats = self._day(current["key"])
-                    stats["cost"] = round(current["cost"] + self.fixed_daily(), 4)
-                # New period, or first time: price what was used so far
-                self.costs[period] = {"key": start["key"], "cost": round(used * price, 4), "usage": used}
-                continue
-            delta = used - current["usage"]
-            if delta > 0:
-                current["cost"] = round(current["cost"] + delta * price, 4)
-            current["usage"] = used
-
-    @property
-    def fixed_yearly(self) -> float:
-        return self._num(CONF_WATER_FIXED_YEARLY)
-
-    @property
-    def water_price_source(self) -> str:
-        if self.opt(CONF_PRICE_MODE) == PRICE_SENSOR:
-            return self._entity(CONF_WATER_PRICE_ENTITY) or ""
-        return "fixed"
-
-    def fixed_daily(self, now: datetime | None = None) -> float:
-        yearly = self._num(CONF_WATER_FIXED_YEARLY)
-        if yearly <= 0:
-            return 0.0
-        year = dt_util.as_local(now or dt_util.utcnow()).year
-        days = (date(year + 1, 1, 1) - date(year, 1, 1)).days
-        return yearly / days
-
-    def fixed_cost(self, period: str, now: datetime | None = None) -> float:
-        """Pro rata fixed charge: one daily share for each started day of the period."""
-        now = now or dt_util.utcnow()
-        local = dt_util.as_local(now).date()
-        start = dt_util.as_local(period_start(period, now)).date()
-        return round(self.fixed_daily(now) * ((local - start).days + 1), 4)
-
-    def usage_cost(self, period: str) -> float | None:
-        current = self.costs.get(period)
-        start = self.period_starts.get(period)
-        if current is None or start is None or current.get("key") != start["key"]:
-            return None
-        return current["cost"]
-
-    def cost(self, period: str) -> float | None:
-        if not self.costs_enabled:
-            return None
-        variable = self.usage_cost(period)
-        if variable is None:
-            return None
-        return round(variable + self.fixed_cost(period), 2)
-
-    # ---------------------------------------------------------------- showers
-    @property
-    def gas_mode(self) -> str:
-        return self.opt(CONF_GAS_MODE)
-
-    def gas_reading(self) -> float | None:
-        entity = self._entity(CONF_GAS_METER_ENTITY)
-        state = self.hass.states.get(entity) if entity else None
-        if state is None or state.state in BAD_STATES:
-            return None
-        try:
-            value = float(state.state)
-        except ValueError:
-            return None
-        unit = state.attributes.get("unit_of_measurement")
-        if unit and unit != "m³":
-            try:
-                value = VolumeConverter.convert(value, unit, "m³")
-            except Exception:  # noqa: BLE001 - unknown unit, keep raw value
-                pass
-        return value
-
-    def is_shower(self, record: dict[str, Any]) -> bool:
-        """Hot water tap session above the minimum volume, duration and hot share."""
-        hot = record.get("hot_water_pct")
-        return (
-            self.hot_water_entity is not None
-            and hot is not None
-            and not record.get("excluded")
-            and hot >= self._num(CONF_SHOWER_MIN_HOT)
-            and record["volume"] >= self._num(CONF_SHOWER_MIN_VOLUME)
-            and record["duration"] >= self._num(CONF_SHOWER_MIN_DURATION) * 60
-        )
-
-    def calculated_gas(self, volume: float, hot_pct: float) -> float:
-        """m³ gas to heat the hot share of the water from cold to shower temperature."""
-        delta_t = max(self._num(CONF_SHOWER_TEMP) - self._num(CONF_COLD_TEMP), 0.0)
-        mj = volume * hot_pct / 100 * delta_t * WATER_HEAT_KJ_PER_L_K / 1000
-        efficiency = max(self._num(CONF_BOILER_EFFICIENCY), 1.0) / 100
-        return round(mj / (GAS_MJ_PER_M3 * efficiency), 4)
-
-    def _shower_costs(self, record: dict[str, Any]) -> None:
-        water_price = self.water_price
-        record["water_cost"] = (
-            round(record["volume"] / 1000 * water_price, 4) if water_price is not None else None
-        )
-        gas_price = self.gas_price
-        gas = record.get("gas_m3")
-        record["gas_cost"] = round(gas * gas_price, 4) if gas is not None and gas_price is not None else None
-        parts = [v for v in (record["water_cost"], record["gas_cost"]) if v is not None]
-        record["cost"] = round(sum(parts), 2) if parts else None
-
-    def _shower(self, now: datetime, record: dict[str, Any], gas_start: float | None) -> None:
-        record["shower"] = True
-        record["gas_method"] = self.gas_mode
-        if self.gas_mode == GAS_METER:
-            record["gas_m3"] = None
-            record["gas_pending"] = True
-            self.gas_pending.append(
-                {
-                    "end": record["end"],
-                    "gas_start": gas_start,
-                    "until": _iso(now + self._minutes(CONF_GAS_METER_DELAY)),
-                }
-            )
-        else:
-            record["gas_m3"] = self.calculated_gas(record["volume"], record["hot_water_pct"])
-        self._shower_costs(record)
-        self.showers.append(record)
-        self.showers = self.showers[-MAX_SHOWERS_KEPT:]
-        if not record.get("gas_pending"):
-            self._add_shower_cost(record)
-            self.hass.bus.async_fire(f"{DOMAIN}_shower", {**record, "entry_id": self.entry.entry_id})
-
-    def _gas_pending_check(self, now: datetime) -> None:
-        """Gas meters update slowly: read the meter a few minutes after the shower."""
-        if not self.gas_pending:
-            return
-        due = [p for p in self.gas_pending if (_dt(p["until"]) or now) <= now]
-        if not due:
-            return
-        self.gas_pending = [p for p in self.gas_pending if p not in due]
-        current = self.gas_reading()
-        for pending in due:
-            start = pending.get("gas_start")
-            gas = round(current - start, 4) if current is not None and start is not None else None
-            if gas is not None and gas < 0:
-                gas = None
-            for record in (*self.showers, *self.sessions):
-                if record.get("end") == pending["end"] and record.get("gas_pending"):
-                    record["gas_m3"] = gas
-                    record["gas_pending"] = False
-                    self._shower_costs(record)
-            shower = next((r for r in reversed(self.showers) if r.get("end") == pending["end"]), None)
-            if shower is not None:
-                self._add_shower_cost(shower)
-                self.hass.bus.async_fire(f"{DOMAIN}_shower", {**shower, "entry_id": self.entry.entry_id})
-        self._schedule_save()
-
-    @property
-    def last_shower(self) -> dict[str, Any] | None:
-        return self.showers[-1] if self.showers else None
-
-    # ------------------------------------------------------------ appliances
-    def _appliance_entity(self, key: str) -> str | None:
-        value = self.opt(key)
-        return value if value and value != NO_ENTITY else None
-
-    def _power(self, entity: str) -> float | None:
-        state = self.hass.states.get(entity)
-        try:
-            return float(state.state) if state else None
-        except ValueError:
-            return None
-
-    def _track_appliances(self, now: datetime) -> None:
-        """Remember when washer and dishwasher draw power (start and last moment of a run)."""
-        for name, entity_key, power_key in (
-            ("washer", CONF_WASHER_ENTITY, CONF_WASHER_POWER),
-            ("dishwasher", CONF_DISHWASHER_ENTITY, CONF_DISHWASHER_POWER),
-        ):
-            entity = self._appliance_entity(entity_key)
-            if entity is None:
-                continue
-            power = self._power(entity)
-            if power is None or power <= self._num(power_key):
-                continue
-            run = self.appliance_on.get(name)
-            if run is None or now - run["last"] > self._minutes(CONF_APPLIANCE_GRACE):
-                self.appliance_on[name] = {"start": now, "last": now}
-            else:
-                run["last"] = now
-
-    def appliance_running(self, name: str, now: datetime | None = None) -> bool:
-        run = self.appliance_on.get(name)
-        now = now or dt_util.utcnow()
-        return run is not None and now - run["last"] <= self._minutes(CONF_APPLIANCE_GRACE)
-
-    def _appliance_during(self, name: str, start: datetime, end: datetime) -> bool:
-        run = self.appliance_on.get(name)
-        if run is None:
-            return False
-        grace = self._minutes(CONF_APPLIANCE_GRACE)
-        return run["start"] <= end and run["last"] + grace >= start
-
-    def classify(self, record: dict[str, Any], start: datetime, end: datetime) -> str:
-        """Shower, toilet, washer, dishwasher, known usage or other tap use."""
-        if record.get("excluded"):
-            return "known"
-        if self._appliance_during("washer", start, end):
-            return "washer"
-        if self._appliance_during("dishwasher", start, end):
-            return "dishwasher"
-        if self.is_shower(record):
-            return "shower"
-        hot = record.get("hot_water_pct") or 0
-        if (
-            hot < 10
-            and self._num(CONF_FLUSH_MIN_VOLUME) <= record["volume"] <= self._num(CONF_FLUSH_MAX_VOLUME)
-            and record["duration"] <= self._num(CONF_FLUSH_MAX_DURATION)
-        ):
-            return "toilet"
-        return "tap"
-
-    # ------------------------------------------------------------ day stats
-    def _day(self, day: str) -> dict[str, Any]:
-        stats = self.day_stats.setdefault(day, {"types": {}, "shower_cost": 0.0})
-        if len(self.day_stats) > 62:
-            for old in sorted(self.day_stats)[:-62]:
-                del self.day_stats[old]
-        return stats
-
-    def _add_day_stats(self, record: dict[str, Any]) -> None:
-        day = dt_util.as_local(_dt(record["end"])).date().isoformat()
-        types = self._day(day)["types"]
-        entry = types.setdefault(record["type"], {"count": 0, "liters": 0.0})
-        entry["count"] += 1
-        entry["liters"] = round(entry["liters"] + record["volume"], 1)
-
-    def _add_shower_cost(self, record: dict[str, Any]) -> None:
-        if record.get("cost") is None:
-            return
-        day = dt_util.as_local(_dt(record["end"])).date().isoformat()
-        stats = self._day(day)
-        stats["shower_cost"] = round(stats.get("shower_cost", 0.0) + record["cost"], 4)
-
-    def types_today(self) -> dict[str, dict[str, Any]]:
-        today = dt_util.now().date().isoformat()
-        return self.day_stats.get(today, {}).get("types", {})
-
-    # --------------------------------------------------------- weekly report
-    @callback
-    def _handle_report_time(self, now: datetime) -> None:
-        if not self.opt(CONF_REPORT_ENABLED):
-            return
-        if WEEKDAYS[dt_util.as_local(now).weekday()] != self.opt(CONF_REPORT_WEEKDAY):
-            return
-        self.hass.async_create_task(self.async_send_report())
-
-    async def async_send_report(self) -> None:
-        message = await self.async_build_report()
-        self.last_report = _iso(dt_util.utcnow())
-        await self._async_save()
-        self.hass.bus.async_fire(
-            f"{DOMAIN}_report", {"entry_id": self.entry.entry_id, "message": message}
-        )
-        await self._async_send(message)
-        self._notify_listeners()
-
-    async def async_build_report(self) -> str:
-        """Report over the last 7 complete days."""
-        today = dt_util.start_of_local_day()
-        first = (today - timedelta(days=7)).date()
-        days = [(first + timedelta(days=i)).isoformat() for i in range(7)]
-        prev_days = [(first - timedelta(days=7 - i)).isoformat() for i in range(7)]
-        money = "€" if self.currency == "EUR" else f"{self.currency} "
-        lines = [f"📊 Weekrapport water ({first:%d-%m} t/m {(today - timedelta(days=1)):%d-%m})"]
-
-        if self.opt(CONF_REPORT_USAGE):
-            try:
-                history = {d["date"]: d["usage"] for d in await self.async_fetch_days(14)}
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Could not read statistics for the weekly report")
-                history = {}
-            this = [history[d] for d in days if d in history]
-            prev = [history[d] for d in prev_days if d in history]
-            if this:
-                total = sum(this) * 1000
-                line = f"💧 Verbruik: {_liters(total)} L (gem. {_liters(total / len(this))} L/dag)"
-                if len(prev) == 7 and sum(prev) > 0:
-                    pct = (sum(this) - sum(prev)) / sum(prev) * 100
-                    line += f"\n    Week ervoor: {_liters(sum(prev) * 1000)} L ({pct:+.0f}%)"
-                lines.append(line)
-            else:
-                lines.append("💧 Verbruik: nog geen gegevens")
-
-        if self.opt(CONF_REPORT_COSTS) and self.costs_enabled:
-            known = [self.day_stats[d]["cost"] for d in days if "cost" in self.day_stats.get(d, {})]
-            showers = sum(self.day_stats.get(d, {}).get("shower_cost", 0.0) for d in days)
-            if known:
-                line = f"💶 Kosten: {money}{_euro(sum(known))}"
-                if len(known) < 7:
-                    line += f" (over {len(known)} dagen)"
-                if showers:
-                    line += f" · douches {money}{_euro(showers)}"
-                lines.append(line)
-            else:
-                lines.append("💶 Kosten: nog geen volledige dag")
-
-        if self.opt(CONF_REPORT_SESSIONS):
-            totals: dict[str, dict[str, float]] = {}
-            for d in days:
-                for kind, value in self.day_stats.get(d, {}).get("types", {}).items():
-                    t = totals.setdefault(kind, {"count": 0, "liters": 0.0})
-                    t["count"] += value["count"]
-                    t["liters"] += value["liters"]
-            if totals:
-                lines.append("🚿 Tapbeurten:")
-                for kind in SESSION_TYPES:
-                    if kind in totals:
-                        t = totals[kind]
-                        lines.append(
-                            f"    {TYPE_LABELS[kind]}: {int(t['count'])}× · {_liters(t['liters'])} L"
-                        )
-            else:
-                lines.append("🚿 Tapbeurten: geen")
-
-        if self.opt(CONF_REPORT_ALERTS):
-            start = dt_util.as_utc(today - timedelta(days=7))
-            end = dt_util.as_utc(today)
-            counts: dict[str, int] = {}
-            for alert in self.alert_log:
-                ts = _dt(alert["ts"])
-                if ts is not None and start <= ts < end:
-                    counts[alert["type"]] = counts.get(alert["type"], 0) + 1
-            if counts:
-                lines.append(
-                    "🔔 Meldingen: "
-                    + ", ".join(f"{ALERT_LABELS.get(k, k)} {v}×" for k, v in counts.items())
-                )
-            else:
-                lines.append("🔔 Meldingen: geen ✅")
-        return "\n".join(lines)
 
     # ---------------------------------------------------------------- toilet
     @property
