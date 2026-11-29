@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased – Simpler
+## 1.5.0 – Simpler
 
 - **Sensitivity** for leak detection and toilet-leak detection: low, normal, high or custom (`select.waterbewaking_leak_sensitivity`, `select.waterbewaking_toilet_sensitivity`). Existing values are migrated: defaults become *normal*, anything else *custom*.
 - **Price source is automatic:** a price sensor (Configure › Price sensors) is used when set, otherwise the fixed price. `select.waterbewaking_price_mode` and `select.waterbewaking_gas_price_mode` are removed.
