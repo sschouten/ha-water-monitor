@@ -9,6 +9,7 @@
 - New: **tap session recognition**: shower, toilet, washing machine, dishwasher, known usage or other tap (`type` on every session, `by_type` on `sensor.waterbewaking_sessions_today`). Washing machine and dishwasher via the power sensor of their smart plug.
 - New: **weekly report** via the notification action: usage vs. the week before, costs, sessions per type and alerts. Day, time and parts configurable (default Monday 09:00). `button.waterbewaking_send_report` sends it now; event `waterbewaking_report`.
 - New: README sections for the Energy dashboard and InfluxDB/Grafana.
+- Dashboard split into tabs: Water (overview with Bubble Card pop-ups), Grafieken, Tapbeurten, Kosten, Bewaking and Config (all settings). Now also requires Bubble Card.
 
 ## 1.3.0 – Smarter detection
 

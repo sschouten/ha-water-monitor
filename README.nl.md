@@ -139,16 +139,17 @@ Wil je één regel per tapbeurt? Sla het event `waterbewaking_session` op met ee
 
 ## Dashboard
 
-`dashboards/water-dashboard.yaml` is een compleet dashboard in donkere tablet-stijl. Het bevat:
-- statustegels voor vandaag, stroming, lekkage, verbruikstrend, tapbeurten en toilet
-- periodecijfers
-- grafieken van dag-, uur- en maandverbruik, en van de stroming met lekalarm
-- tabellen van de laatste dagen en tapbeurten
-- bedieningsknoppen, waaronder de lektest
+`dashboards/water-dashboard.yaml` is een compleet dashboard in donkere tablet-stijl, verdeeld over tabs:
+- **Water:** het overzicht met statustegels; tik op een tegel voor een pop-up met details
+- **Grafieken:** dag-, uur- en maandverbruik, stroming met lekalarm en de laatste 7 dagen
+- **Tapbeurten:** tapbeurten per soort, de laatste tapbeurten en douchebeurten
+- **Kosten:** kosten per dag, maand en jaar, met grafieken
+- **Bewaking:** status en bedieningsknoppen, waaronder de lektest
+- **Config:** alle instellingen
 
-Het dashboard gebruikt alleen `waterbewaking_*`-entiteiten, dus aanpassen is niet nodig. Vereist (HACS): button-card, Mushroom, layout-card, card-mod en apexcharts-card.
+Het dashboard gebruikt alleen `waterbewaking_*`-entiteiten, dus aanpassen is niet nodig. Vereist (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod en apexcharts-card.
 
-De grafieken gebruiken de statistiek van `sensor.waterbewaking_meter_reading`, die begint bij de installatie. Wil je oudere historie zien? Vervang die sensor dan in de 3 grafieken door je eigen meter-sensor.
+De grafieken gebruiken de statistiek van `sensor.waterbewaking_meter_reading`, die begint bij de installatie. Wil je oudere historie zien? Vervang die sensor dan in de grafieken door je eigen meter-sensor.
 
 | Overzicht | Grafieken | Bewaking |
 |---|---|---|

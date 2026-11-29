@@ -2,14 +2,17 @@
 # Create a new dashboard > Edit > Raw configuration editor > paste this YAML.
 # Nieuw dashboard > Bewerken > Ruwe configuratie-editor > plak deze YAML.
 #
-# Requires / vereist (HACS): button-card, Mushroom, layout-card, card-mod, apexcharts-card.
+# Requires / vereist (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod, apexcharts-card.
 # Uses only waterbewaking_* entities, no changes needed.
 # Gebruikt alleen waterbewaking_*-entiteiten, aanpassen is niet nodig.
 #
+# Tabs: Water (overview, tap a tile for a pop-up / tik op een tegel voor een pop-up), Grafieken,
+# Tapbeurten, Kosten, Bewaking, Config (all settings / alle instellingen).
+#
 # Tip: the charts use the statistics of sensor.waterbewaking_meter_reading, which start
-# at installation. For older history, replace it in the 3 charts with your own meter sensor.
+# at installation. For older history, replace it in the charts with your own meter sensor.
 # Tip: de grafieken gebruiken de statistiek van sensor.waterbewaking_meter_reading, die
-# start bij installatie. Voor oudere historie: vervang die in de 3 grafieken door je eigen meter.
+# start bij installatie. Voor oudere historie: vervang die in de grafieken door je eigen meter.
 
 button_card_templates:
   wm_tegel:
@@ -152,20 +155,16 @@ views:
           grid-template-columns: minmax(0, 1fr)
     cards:
     - type: vertical-stack
-      view_layout:
-        grid-column: 1 / -1
       cards:
       - type: markdown
         text_only: true
-        content: '{% set v = states(''sensor.waterbewaking_usage_today'') %}{% set loopt = is_state(''binary_sensor.waterbewaking_water_running'', ''on'') %}{% set lek = is_state(''binary_sensor.waterbewaking_leak'', ''on'') %}{% set afw = is_state(''binary_sensor.waterbewaking_abnormal_usage'', ''on'') %}## 💧 Water
-
-          Vandaag **{{ ((v | float(0)) * 1000) | round(0) | int }} L** · {{ ''water loopt'' if loopt else ''geen stroming'' }} · {{ ''🚨 LEKKAGE!'' if lek else (''⚠️ afwijkend verbruik'' if afw else ''alles in orde'') }}'
+        content: |-
+          {% set v = states('sensor.waterbewaking_usage_today') %}{% set loopt = is_state('binary_sensor.waterbewaking_water_running', 'on') %}{% set lek = is_state('binary_sensor.waterbewaking_leak', 'on') %}{% set afw = is_state('binary_sensor.waterbewaking_abnormal_usage', 'on') %}## 💧 Water
+          Vandaag **{{ ((v | float(0)) * 1000) | round(0) | int }} L** · {{ 'water loopt' if loopt else 'geen stroming' }} · {{ '🚨 LEKKAGE!' if lek else ('⚠️ afwijkend verbruik' if afw else 'alles in orde') }}
         card_mod:
           style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; font-size: 15px; } ha-markdown { --primary-text-color: #e2e8f0; }'
       - type: custom:mushroom-chips-card
         alignment: start
-        card_mod:
-          style: 'ha-card { --chip-background: rgba(15,23,42,0.78); --chip-border-color: rgba(255,255,255,0.08); --primary-text-color: #e2e8f0; --chip-box-shadow: none; --chip-height: 40px; --chip-border-radius: 20px; }'
         chips:
         - type: template
           icon: mdi:arrow-left
@@ -208,8 +207,8 @@ views:
             icon_color: blue
             content: Niemand thuis · strenge bewaking
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_away
+              action: navigate
+              navigation_path: '#water-lek'
         - type: conditional
           conditions:
           - condition: state
@@ -221,8 +220,8 @@ views:
             icon_color: green
             content: 'Bekend verbruik: {{ states(''sensor.waterbewaking_excluded_today'') | float(0) | round(0) | int }} L'
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_excluded_usage
+              action: navigate
+              navigation_path: '#water-lek'
         - type: conditional
           conditions:
           - condition: state
@@ -234,8 +233,8 @@ views:
             icon_color: light-blue
             content: 'Vorst: {{ state_attr(''binary_sensor.waterbewaking_frost'',''outdoor_temperature'') }} °C'
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_frost
+              action: navigate
+              navigation_path: '#water-lek'
         - type: conditional
           conditions:
           - condition: state
@@ -247,8 +246,8 @@ views:
             icon_color: red
             content: 'Lekkage: {{ states(''sensor.waterbewaking_continuous_flow'') | float(0) | round(0) | int }} min onafgebroken'
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_leak
+              action: navigate
+              navigation_path: '#water-lek'
         - type: conditional
           conditions:
           - condition: state
@@ -260,8 +259,8 @@ views:
             icon_color: red
             content: Watermeter offline
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_meter_ok
+              action: navigate
+              navigation_path: '#water-lek'
         - type: conditional
           conditions:
           - condition: state
@@ -273,8 +272,8 @@ views:
             icon_color: orange
             content: Lekkend toilet?
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_toilet_leak
+              action: navigate
+              navigation_path: '#water-toilet'
         - type: conditional
           conditions:
           - condition: state
@@ -299,11 +298,14 @@ views:
             icon_color: orange
             content: '{{ states(''sensor.waterbewaking_days_above_threshold'') }} dagen boven drempel'
             tap_action:
-              action: more-info
-              entity: binary_sensor.waterbewaking_abnormal_usage
+              action: navigate
+              navigation_path: '#water-trend'
+        card_mod:
+          style: 'ha-card { --chip-background: rgba(15,23,42,0.78); --chip-border-color: rgba(255,255,255,0.08); --primary-text-color: #e2e8f0; --chip-box-shadow: none; --chip-height: 40px; --chip-border-radius: 20px; }'
+      view_layout:
+        grid-column: 1 / -1
     - type: custom:button-card
       template: wm_tegel
-      entity: sensor.waterbewaking_usage_today
       name: Vandaag
       icon: mdi:water
       variables:
@@ -313,14 +315,15 @@ views:
       label: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? ''Onbekend'' : Math.round(v * 1000) + '' liter''; ]]]'
       custom_fields:
         sub: '[[[ const g = parseFloat(states[''sensor.waterbewaking_usage_yesterday'']?.state); const d = parseFloat(states[''sensor.waterbewaking_threshold'']?.state); return ''Gisteren '' + (isNaN(g) ? ''–'' : Math.round(g * 1000) + '' L'') + '' · drempel '' + (isNaN(d) ? ''–'' : Math.round(d * 1000) + '' L''); ]]]'
+      tap_action:
+        action: navigate
+        navigation_path: '#water-vandaag'
+      entity: sensor.waterbewaking_usage_today
       triggers_update:
       - sensor.waterbewaking_usage_yesterday
       - sensor.waterbewaking_threshold
-      tap_action:
-        action: more-info
     - type: custom:button-card
       template: wm_tegel
-      entity: sensor.waterbewaking_flow
       name: Stroming
       icon: mdi:water-pump
       variables:
@@ -329,16 +332,17 @@ views:
         actief: '[[[ return states[''binary_sensor.waterbewaking_water_running'']?.state === ''on''; ]]]'
       label: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? ''Onbekend'' : v.toFixed(1).replace(''.'', '','') + '' L/min''; ]]]'
       custom_fields:
-        sub: '[[[ const c = parseFloat(states[''sensor.waterbewaking_continuous_flow'']?.state) || 0; const l = states[''sensor.waterbewaking_last_flow'']?.state; if (c > 0) return ''Loopt al '' + Math.round(c) + '' min''; if (!l || l === ''unknown'') return ''Nog geen stroming gezien''; const m = Math.round((Date.now() - new Date(l)) / 60000); return ''Laatst '' + (m < 60 ? m + '' min'' : (m < 1440 ? Math.round(m / 60) + '' uur'' : Math.round(m / 1440) + '' dagen'')) + '' geleden''; ]]]'
+        sub: '[[[ const s = states[''sensor.waterbewaking_current_session'']; if (s?.attributes.active) return ''Tapbeurt: '' + Math.round(parseFloat(s.state) || 0) + '' L'' + (s.attributes.hot_water ? '' · 🔥 warm'' : ''''); const l = states[''sensor.waterbewaking_last_flow'']?.state; if (!l || l === ''unknown'') return ''Nog geen stroming gezien''; const m = Math.round((Date.now() - new Date(l)) / 60000); return ''Laatst '' + (m < 60 ? m + '' min'' : (m < 1440 ? Math.round(m / 60) + '' uur'' : Math.round(m / 1440) + '' dagen'')) + '' geleden''; ]]]'
+      tap_action:
+        action: navigate
+        navigation_path: '#water-stroming'
+      entity: sensor.waterbewaking_flow
       triggers_update:
       - binary_sensor.waterbewaking_water_running
-      - sensor.waterbewaking_continuous_flow
+      - sensor.waterbewaking_current_session
       - sensor.waterbewaking_last_flow
-      tap_action:
-        action: more-info
     - type: custom:button-card
       template: wm_tegel
-      entity: binary_sensor.waterbewaking_leak
       name: Lekbewaking
       icon: '[[[ return entity.state === ''on'' ? ''mdi:water-alert'' : ''mdi:shield-check''; ]]]'
       variables:
@@ -347,72 +351,81 @@ views:
         alarm: '[[[ return entity.state === ''on''; ]]]'
       label: '[[[ return entity.state === ''on'' ? ''Lekkage vermoed!'' : ''Geen lek''; ]]]'
       custom_fields:
-        sub: '[[[ const a = entity.attributes; const n = states[''binary_sensor.waterbewaking_night_window'']?.state === ''on''; return ''Alarm na '' + Math.round(a.leak_after_minutes || 0) + '' min · '' + (n ? ''nacht actief'' : ''nachtbewaking uit''); ]]]'
+        sub: '[[[ const n = states[''binary_sensor.waterbewaking_night_window'']?.state === ''on''; const a = states[''binary_sensor.waterbewaking_away'']?.state === ''on''; return ''Alarm na '' + Math.round(entity.attributes.leak_after_minutes || 0) + '' min · '' + (a ? ''afwezig: streng'' : (n ? ''nacht actief'' : ''dagstand'')); ]]]'
+      tap_action:
+        action: navigate
+        navigation_path: '#water-lek'
+      entity: binary_sensor.waterbewaking_leak
       triggers_update:
       - binary_sensor.waterbewaking_night_window
-      tap_action:
-        action: more-info
+      - binary_sensor.waterbewaking_away
     - type: custom:button-card
       template: wm_tegel
-      entity: binary_sensor.waterbewaking_abnormal_usage
       name: Verbruikstrend
       icon: mdi:chart-bell-curve-cumulative
       variables:
         kleur: '#a78bfa'
         icoon: mdi:chart-line
-        alarm: '[[[ return entity.state === ''on''; ]]]'
         actief: '[[[ return parseInt(states[''sensor.waterbewaking_days_above_threshold'']?.state) > 0; ]]]'
+        alarm: '[[[ return entity.state === ''on''; ]]]'
       label: '[[[ const d = parseInt(states[''sensor.waterbewaking_days_above_threshold'']?.state) || 0; return entity.state === ''on'' ? d + '' dagen te hoog'' : (d > 0 ? d + '' dag boven drempel'' : ''Normaal''); ]]]'
       custom_fields:
         sub: '[[[ const g = parseFloat(states[''sensor.waterbewaking_average'']?.state); return ''Gemiddelde '' + (isNaN(g) ? ''– (nog te weinig dagen)'' : Math.round(g * 1000) + '' L/dag''); ]]]'
+      tap_action:
+        action: navigate
+        navigation_path: '#water-trend'
+      entity: binary_sensor.waterbewaking_abnormal_usage
       triggers_update:
       - sensor.waterbewaking_days_above_threshold
       - sensor.waterbewaking_average
-      tap_action:
-        action: more-info
     - type: custom:button-card
       template: wm_tegel
-      entity: sensor.waterbewaking_current_session
-      name: Nu aan het tappen
-      icon: mdi:faucet
-      variables:
-        kleur: '#0ea5e9'
-        icoon: mdi:faucet
-        actief: '[[[ return entity.attributes.active === true; ]]]'
-      label: '[[[ if (!entity.attributes.active) return ''Geen tapbeurt''; return Math.round(parseFloat(entity.state) || 0) + '' liter''; ]]]'
-      custom_fields:
-        sub: '[[[ if (!entity.attributes.active) return ''Start vanzelf bij stroming''; const d = Math.round((entity.attributes.duration_s || 0) / 60 * 10) / 10; const hot = entity.attributes.hot_water === true; return d.toString().replace(''.'', '','') + '' min'' + (hot ? '' · 🔥 warm water'' : ''''); ]]]'
-      tap_action:
-        action: more-info
-    - type: custom:button-card
-      template: wm_tegel
-      entity: sensor.waterbewaking_last_session
-      name: Laatste tapbeurt
-      icon: mdi:shower-head
-      variables:
-        kleur: '#f59e0b'
-        icoon: mdi:shower-head
-      label: '[[[ const v = parseFloat(entity.state); return isNaN(v) ? ''Nog geen'' : Math.round(v) + '' liter''; ]]]'
-      custom_fields:
-        sub: '[[[ const a = entity.attributes; if (!a.end) return ''''; const m = Math.round((a.duration || 0) / 6) / 10; const t = new Date(a.end).toLocaleTimeString(''nl-NL'', {hour: ''2-digit'', minute: ''2-digit''}); const hot = (a.hot_water_pct !== null && a.hot_water_pct !== undefined) ? '' · '' + Math.round(a.hot_water_pct) + ''% warm'' : ''''; return t + '' · '' + m.toString().replace(''.'', '','') + '' min · '' + String(a.avg_flow).replace(''.'', '','') + '' L/min'' + hot; ]]]'
-      tap_action:
-        action: more-info
-    - type: custom:button-card
-      template: wm_tegel
-      entity: sensor.waterbewaking_sessions_today
       name: Tapbeurten vandaag
       icon: mdi:counter
       variables:
         kleur: '#14b8a6'
         icoon: mdi:water-sync
-      label: '[[[ return (entity.state || 0) + '' keer''; ]]]'
+      label: '[[[ return (entity.state || 0) + '' keer · '' + Math.round(entity.attributes.volume_l || 0) + '' L''; ]]]'
       custom_fields:
-        sub: '[[[ const v = entity.attributes.volume_l || 0; const n = parseInt(entity.state) || 0; return Math.round(v) + '' L via tapbeurten'' + (n ? '' · gem. '' + Math.round(v / n) + '' L'' : ''''); ]]]'
+        sub: '[[[ const t = entity.attributes.by_type || {}; const i = {shower: ''🚿'', toilet: ''🚽'', washer: ''🧺'', dishwasher: ''🍽️'', known: ''🌱'', tap: ''🚰''}; const p = Object.keys(i).filter(k => t[k]).map(k => i[k] + '' '' + t[k].count); return p.length ? p.join(''  '') : ''Nog geen tapbeurten''; ]]]'
       tap_action:
-        action: more-info
+        action: navigate
+        navigation_path: '#water-tapbeurten'
+      entity: sensor.waterbewaking_sessions_today
     - type: custom:button-card
       template: wm_tegel
-      entity: binary_sensor.waterbewaking_toilet_leak
+      name: Kosten vandaag
+      icon: mdi:cash
+      variables:
+        kleur: '#eab308'
+        icoon: mdi:cash-multiple
+      label: '[[[ const s = states[''sensor.waterbewaking_cost_today'']; if (!s) return ''Geen prijs''; const v = parseFloat(s.state); return isNaN(v) ? ''Onbekend'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); ]]]'
+      custom_fields:
+        sub: '[[[ const f = (e) => { const v = parseFloat(states[e]?.state); return isNaN(v) ? ''–'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); }; return states[''sensor.waterbewaking_cost_today''] ? ''Maand '' + f(''sensor.waterbewaking_cost_month'') + '' · jaar '' + f(''sensor.waterbewaking_cost_year'') : ''Stel een prijs in op Config''; ]]]'
+      tap_action:
+        action: navigate
+        navigation_path: '#water-kosten'
+      triggers_update:
+      - sensor.waterbewaking_cost_today
+      - sensor.waterbewaking_cost_month
+      - sensor.waterbewaking_cost_year
+    - type: custom:button-card
+      template: wm_tegel
+      name: Laatste douche
+      icon: mdi:shower-head
+      variables:
+        kleur: '#f59e0b'
+        icoon: mdi:shower-head
+      label: '[[[ const s = states[''sensor.waterbewaking_last_shower_cost'']; if (!s) return ''Geen prijs''; const v = parseFloat(s.state); return isNaN(v) ? ''Nog geen'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); ]]]'
+      custom_fields:
+        sub: '[[[ const a = states[''sensor.waterbewaking_last_shower_cost'']?.attributes; if (!a || !a.end) return ''Kosten water + gas''; const t = new Date(a.end).toLocaleTimeString(''nl-NL'', {hour: ''2-digit'', minute: ''2-digit''}); return t + '' · '' + Math.round(a.volume) + '' L · '' + (Math.round((a.duration || 0) / 6) / 10).toString().replace(''.'', '','') + '' min''; ]]]'
+      tap_action:
+        action: navigate
+        navigation_path: '#water-kosten'
+      triggers_update:
+      - sensor.waterbewaking_last_shower_cost
+    - type: custom:button-card
+      template: wm_tegel
       name: Toilet
       icon: mdi:toilet
       variables:
@@ -423,52 +436,436 @@ views:
       custom_fields:
         sub: '[[[ const e = entity.attributes.events || []; return e.length ? e.length + '' kleine bijvulling(en) recent'' : ''Let op herhaalde kleine bijvullingen''; ]]]'
       tap_action:
-        action: more-info
+        action: navigate
+        navigation_path: '#water-toilet'
+      entity: binary_sensor.waterbewaking_toilet_leak
     - type: grid
-      view_layout:
-        grid-column: 1 / -1
       columns: 4
       square: false
       cards:
       - type: custom:button-card
         template: wm_cijfer
-        entity: sensor.waterbewaking_usage_week
         name: Deze week
         icon: mdi:calendar-week
+        variables:
+          kleur: '#38bdf8'
         label: '[[[ return (parseFloat(entity.state) || 0).toFixed(3).replace(''.'', '','') + '' m³''; ]]]'
+        entity: sensor.waterbewaking_usage_week
+        tap_action:
+          action: navigate
+          navigation_path: '#water-vandaag'
       - type: custom:button-card
         template: wm_cijfer
-        entity: sensor.waterbewaking_usage_month
         name: Deze maand
         icon: mdi:calendar-month
         variables:
           kleur: '#818cf8'
         label: '[[[ return (parseFloat(entity.state) || 0).toFixed(2).replace(''.'', '','') + '' m³''; ]]]'
+        entity: sensor.waterbewaking_usage_month
+        tap_action:
+          action: navigate
+          navigation_path: '#water-vandaag'
       - type: custom:button-card
         template: wm_cijfer
-        entity: sensor.waterbewaking_usage_year
         name: Dit jaar
         icon: mdi:calendar
         variables:
           kleur: '#c084fc'
         label: '[[[ return (parseFloat(entity.state) || 0).toFixed(1).replace(''.'', '','') + '' m³''; ]]]'
+        entity: sensor.waterbewaking_usage_year
+        tap_action:
+          action: navigate
+          navigation_path: '#water-vandaag'
       - type: custom:button-card
         template: wm_cijfer
-        entity: sensor.waterbewaking_meter_reading
         name: Meterstand
         icon: mdi:counter
         variables:
           kleur: '#94a3b8'
         label: '[[[ return (parseFloat(entity.state) || 0).toFixed(3).replace(''.'', '','') + '' m³''; ]]]'
-    - type: custom:apexcharts-card
+        entity: sensor.waterbewaking_meter_reading
+        tap_action:
+          action: navigate
+          navigation_path: '#water-vandaag'
       view_layout:
-        grid-column: span 2
+        grid-column: 1 / -1
+    - type: grid
+      columns: 5
+      square: false
+      cards:
+      - type: custom:button-card
+        template: wm_knop
+        name: '[[[ return entity.state === ''on'' ? ''Vakantie aan'' : ''Vakantie''; ]]]'
+        icon: mdi:palm-tree
+        variables:
+          kleur: '[[[ return entity.state === ''on'' ? ''#22d3ee'' : ''#94a3b8''; ]]]'
+        tap_action:
+          action: toggle
+        entity: switch.waterbewaking_vacation
+      - type: custom:button-card
+        template: wm_knop
+        name: '[[[ return entity.state === ''on'' ? ''Stop lektest'' : ''Lektest''; ]]]'
+        icon: mdi:test-tube
+        variables:
+          kleur: '#a855f7'
+        tap_action:
+          action: toggle
+          confirmation:
+            text: Lekalarm 5 minuten simuleren en een TEST-melding sturen? De hoofdkraan wordt niet bediend.
+        entity: switch.waterbewaking_leak_test
+      - type: custom:button-card
+        template: wm_knop
+        name: Testmelding
+        icon: mdi:message-badge-outline
+        variables:
+          kleur: '#22c55e'
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.waterbewaking_test_notification
+      - type: custom:button-card
+        template: wm_knop
+        name: Weekrapport
+        icon: mdi:file-chart
+        variables:
+          kleur: '#eab308'
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.waterbewaking_send_report
+          confirmation:
+            text: Het weekrapport nu versturen?
+      - type: custom:button-card
+        template: wm_knop
+        name: Alarmen resetten
+        icon: mdi:bell-off-outline
+        variables:
+          kleur: '#f97316'
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.waterbewaking_reset_alarm
+          confirmation:
+            text: Teller afwijkend verbruik en toilet-alarm resetten?
+      view_layout:
+        grid-column: 1 / -1
+    - type: vertical-stack
+      cards:
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-vandaag'
+        name: Verbruik
+        icon: mdi:water
+        cards:
+        - type: entities
+          show_header_toggle: false
+          state_color: true
+          entities:
+          - entity: sensor.waterbewaking_usage_today
+            name: Vandaag
+          - entity: sensor.waterbewaking_usage_yesterday
+            name: Gisteren
+          - entity: sensor.waterbewaking_usage_week
+            name: Deze week
+          - entity: sensor.waterbewaking_usage_month
+            name: Deze maand
+          - entity: sensor.waterbewaking_usage_year
+            name: Dit jaar
+          - entity: sensor.waterbewaking_average
+            name: Gemiddelde per dag
+          - entity: sensor.waterbewaking_threshold
+            name: Alarmdrempel
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+        - type: custom:apexcharts-card
+          header:
+            show: true
+            title: Uurverbruik · 48 uur (L)
+          graph_span: 48h
+          apex_config:
+            chart:
+              height: 260
+              background: transparent
+              foreColor: '#cbd5e1'
+            theme:
+              mode: dark
+            grid:
+              borderColor: rgba(255,255,255,0.07)
+            plotOptions:
+              bar:
+                borderRadius: 3
+          series:
+          - entity: sensor.waterbewaking_meter_reading
+            name: Verbruik
+            type: column
+            color: '#22d3ee'
+            statistics:
+              type: change
+              period: hour
+              align: start
+            transform: return x * 1000;
+            float_precision: 0
+            unit: L
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
+          span:
+            end: hour
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-stroming'
+        name: Stroming
+        icon: mdi:water-pump
+        cards:
+        - type: entities
+          show_header_toggle: false
+          state_color: true
+          entities:
+          - entity: sensor.waterbewaking_flow
+            name: Stroming
+          - entity: binary_sensor.waterbewaking_water_running
+            name: Water loopt
+          - entity: sensor.waterbewaking_current_session
+            name: Lopende tapbeurt
+          - entity: sensor.waterbewaking_continuous_flow
+            name: Onafgebroken stroming
+          - entity: sensor.waterbewaking_last_flow
+            name: Laatste stroming
+            format: relative
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+        - type: custom:apexcharts-card
+          header:
+            show: true
+            title: Stroming · 24 uur (L/min)
+          graph_span: 24h
+          apex_config:
+            chart:
+              height: 220
+              background: transparent
+              foreColor: '#cbd5e1'
+            theme:
+              mode: dark
+            grid:
+              borderColor: rgba(255,255,255,0.07)
+            fill:
+              type: gradient
+              gradient:
+                opacityFrom: 0.5
+                opacityTo: 0.05
+          series:
+          - entity: sensor.waterbewaking_flow
+            name: Stroming
+            type: area
+            color: '#22d3ee'
+            curve: stepline
+            stroke_width: 2
+            float_precision: 1
+          - entity: binary_sensor.waterbewaking_leak
+            name: Lekalarm
+            type: line
+            color: '#ef4444'
+            curve: stepline
+            stroke_width: 2
+            transform: 'return x === ''on'' ? 1 : 0;'
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-lek'
+        name: Lekbewaking
+        icon: mdi:shield-check
+        cards:
+        - type: entities
+          show_header_toggle: false
+          state_color: true
+          entities:
+          - entity: binary_sensor.waterbewaking_leak
+            name: Lekkage
+          - entity: sensor.waterbewaking_continuous_flow
+            name: Onafgebroken stroming
+          - entity: binary_sensor.waterbewaking_night_window
+            name: Nachtbewaking
+          - entity: binary_sensor.waterbewaking_away
+            name: Afwezig
+          - entity: switch.waterbewaking_vacation
+            name: Vakantiemodus
+          - entity: binary_sensor.waterbewaking_excluded_usage
+            name: Bekend verbruik actief
+          - entity: sensor.waterbewaking_excluded_today
+            name: Bekend verbruik vandaag
+          - entity: binary_sensor.waterbewaking_frost
+            name: Vorst
+          - entity: binary_sensor.waterbewaking_meter_ok
+            name: Watermeter bereikbaar
+          - entity: switch.waterbewaking_leak_test
+            name: Lektest (5 min)
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-trend'
+        name: Verbruikstrend
+        icon: mdi:chart-line
+        cards:
+        - type: markdown
+          content: |-
+            {% set dn = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] %}
+            {% set hist = (state_attr('sensor.waterbewaking_usage_yesterday', 'history') or [])[-7:] %}
+            {% set d = states('sensor.waterbewaking_threshold') %}
+            ### Laatste 7 dagen
+
+            | Dag | Verbruik | |
+            |:--|--:|:--:|
+            {% for r in hist | reverse -%}
+            | {% set dt = as_datetime(r.date) %}{{ dn[dt.weekday()] }} {{ dt.strftime('%d-%m') }} | {{ (r.usage * 1000) | round(0) | int }} L | {{ '🔴' if is_number(d) and r.usage > d | float else '🟢' }} |
+            {% endfor %}
+
+            Drempel: **{{ ((d | float(0)) * 1000) | round(0) | int if is_number(d) else '–' }} L**
+            ({{ state_attr('sensor.waterbewaking_threshold', 'percentage') | int(0) }}% boven het gemiddelde van {{ state_attr('sensor.waterbewaking_average', 'reference_days') or 7 }} dagen)
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+        - type: entities
+          show_header_toggle: false
+          state_color: true
+          entities:
+          - entity: binary_sensor.waterbewaking_abnormal_usage
+            name: Afwijkend verbruik
+          - entity: sensor.waterbewaking_days_above_threshold
+            name: Dagen boven drempel
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-tapbeurten'
+        name: Tapbeurten
+        icon: mdi:water-sync
+        cards:
+        - type: markdown
+          content: |-
+            {% set labels = {'shower': '🚿 Douche', 'toilet': '🚽 Toilet', 'washer': '🧺 Wasmachine', 'dishwasher': '🍽️ Vaatwasser', 'known': '🌱 Bekend verbruik', 'tap': '🚰 Kraan/overig'} %}
+            {% set t = state_attr('sensor.waterbewaking_sessions_today', 'by_type') or {} %}
+            ### Vandaag per soort
+
+            | Soort | Aantal | Liter |
+            |:--|--:|--:|
+            {% for k, l in labels.items() if k in t -%}
+            | {{ l }} | {{ t[k].count }} | {{ t[k].liters | round(0) | int }} |
+            {% endfor %}
+            {% if not t %}_Nog geen tapbeurten vandaag._{% endif %}
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+        - type: markdown
+          content: |-
+            {% set labels = {'shower': '🚿 Douche', 'toilet': '🚽 Toilet', 'washer': '🧺 Wasmachine', 'dishwasher': '🍽️ Vaatwasser', 'known': '🌱 Bekend verbruik', 'tap': '🚰 Kraan/overig'} %}
+            {% set rec = state_attr('sensor.waterbewaking_last_session', 'recent') or [] %}
+            ### Laatste tapbeurten
+
+            | Tijd | Soort | Liter | Duur | Warm |
+            |:--|:--|--:|--:|--:|
+            {% for r in rec -%}
+            | {{ as_local(as_datetime(r.end)).strftime('%H:%M') }} | {{ labels.get(r.type, '–') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ (r.hot_water_pct | round(0) | int ~ '%') if r.hot_water_pct is not none else '–' }} |
+            {% endfor %}
+            {% if not rec %}_Nog geen tapbeurten._{% endif %}
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-kosten'
+        name: Kosten
+        icon: mdi:cash
+        cards:
+        - type: markdown
+          content: |-
+            {% set c = 'sensor.waterbewaking_cost_' %}
+            {% macro eur(v) %}{{ ('€ ' ~ '%.2f' | format(v | float(0))) | replace('.', ',') if is_number(v) else '–' }}{% endmacro %}
+            ### Kosten
+
+            {% if states(c ~ 'today') in ['unknown', 'unavailable'] and not states.sensor.waterbewaking_cost_today %}_Stel een waterprijs in op de Config-tab._{% else -%}
+            | | Totaal | Verbruik | Vastrecht |
+            |:--|--:|--:|--:|
+            | Vandaag | **{{ eur(states(c ~ 'today')) }}** | {{ eur(state_attr(c ~ 'today', 'usage_cost')) }} | {{ eur(state_attr(c ~ 'today', 'fixed_cost')) }} |
+            | Deze maand | **{{ eur(states(c ~ 'month')) }}** | {{ eur(state_attr(c ~ 'month', 'usage_cost')) }} | {{ eur(state_attr(c ~ 'month', 'fixed_cost')) }} |
+            | Dit jaar | **{{ eur(states(c ~ 'year')) }}** | {{ eur(state_attr(c ~ 'year', 'usage_cost')) }} | {{ eur(state_attr(c ~ 'year', 'fixed_cost')) }} |
+
+            Waterprijs: **{{ eur(states('sensor.waterbewaking_water_price')) }}/m³**{% endif %}
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+        - type: markdown
+          content: |-
+            {% set rec = state_attr('sensor.waterbewaking_last_shower_cost', 'recent') %}
+            ### Laatste douchebeurten
+
+            {% if rec is none %}_Stel een water- of gasprijs in (Config) en een warmwater-sensor (Configureren) om douchekosten te zien._{% else -%}
+            | Dag | Tijd | Liter | Duur | Gas | Kosten |
+            |:--|:--|--:|--:|--:|--:|
+            {% for r in rec -%}
+            {% set e = as_local(as_datetime(r.end)) -%}
+            | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.gas_pending else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
+            {% endfor %}
+            {% if not rec %}_Nog geen douchebeurten._{% endif %}{% endif %}
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: '#water-toilet'
+        name: Toilet
+        icon: mdi:toilet
+        cards:
+        - type: entities
+          show_header_toggle: false
+          state_color: true
+          entities:
+          - entity: binary_sensor.waterbewaking_toilet_leak
+            name: Lekkend toilet
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+        - type: markdown
+          content: |-
+            {% set e = state_attr('binary_sensor.waterbewaking_toilet_leak', 'events') or [] %}
+            ### Kleine bijvullingen
+
+            {% for r in e | reverse -%}
+            - {{ as_local(as_datetime(r.ts)).strftime('%H:%M') }} · {{ r.volume }} L
+            {% endfor %}
+            {% if not e %}_Geen recente kleine bijvullingen._{% endif %}
+          card_mod:
+            style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: 1 / -1
+- title: Grafieken
+  path: grafieken
+  icon: mdi:chart-bar
+  type: panel
+  background: 'radial-gradient(circle at 25% 15%, #0c2a43 0%, #0b1120 55%, #04060c 100%) fixed'
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(4, minmax(0, 1fr))
+      grid-gap: 10px
+      margin: 8px 8px 0 8px
+      align-items: start
+      mediaquery:
+        '(max-width: 1100px)':
+          grid-template-columns: repeat(2, minmax(0, 1fr))
+        '(max-width: 600px)':
+          grid-template-columns: minmax(0, 1fr)
+    cards:
+    - type: markdown
+      text_only: true
+      content: '## 📈 Grafieken'
+      card_mod:
+        style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
+      view_layout:
+        grid-column: 1 / -1
+    - type: custom:apexcharts-card
       header:
         show: true
         title: Dagverbruik · 30 dagen (L)
       graph_span: 30d
-      span:
-        end: day
       apex_config:
         chart:
           height: 260
@@ -509,15 +906,15 @@ views:
         unit: L
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
-    - type: custom:apexcharts-card
+      span:
+        end: day
       view_layout:
         grid-column: span 2
+    - type: custom:apexcharts-card
       header:
         show: true
         title: Uurverbruik · 48 uur (L)
       graph_span: 48h
-      span:
-        end: hour
       apex_config:
         chart:
           height: 260
@@ -544,9 +941,11 @@ views:
         unit: L
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
-    - type: custom:apexcharts-card
+      span:
+        end: hour
       view_layout:
         grid-column: span 2
+    - type: custom:apexcharts-card
       header:
         show: true
         title: Stroming · 24 uur (L/min)
@@ -582,9 +981,9 @@ views:
         transform: 'return x === ''on'' ? 1 : 0;'
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
-    - type: statistics-graph
       view_layout:
         grid-column: span 2
+    - type: statistics-graph
       title: Maandverbruik (m³)
       chart_type: bar
       period: month
@@ -596,93 +995,369 @@ views:
         name: Verbruik
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
-    - type: markdown
       view_layout:
         grid-column: span 2
-      content: '{% set dn = [''ma'', ''di'', ''wo'', ''do'', ''vr'', ''za'', ''zo''] %}
-
-        {% set hist = (state_attr(''sensor.waterbewaking_usage_yesterday'', ''history'') or [])[-7:] %}
-
-        {% set d = states(''sensor.waterbewaking_threshold'') %}
-
+    - type: markdown
+      content: |-
+        {% set dn = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] %}
+        {% set hist = (state_attr('sensor.waterbewaking_usage_yesterday', 'history') or [])[-7:] %}
+        {% set d = states('sensor.waterbewaking_threshold') %}
         ### Laatste 7 dagen
 
-
         | Dag | Verbruik | |
-
         |:--|--:|:--:|
-
         {% for r in hist | reverse -%}
-
-        | {% set dt = as_datetime(r.date) %}{{ dn[dt.weekday()] }} {{ dt.strftime(''%d-%m'') }} | {{ (r.usage * 1000) | round(0) | int }} L | {{ ''🔴'' if is_number(d) and r.usage > d | float else ''🟢'' }} |
-
+        | {% set dt = as_datetime(r.date) %}{{ dn[dt.weekday()] }} {{ dt.strftime('%d-%m') }} | {{ (r.usage * 1000) | round(0) | int }} L | {{ '🔴' if is_number(d) and r.usage > d | float else '🟢' }} |
         {% endfor %}
 
-
-        Drempel: **{{ ((d | float(0)) * 1000) | round(0) | int if is_number(d) else ''–'' }} L**
-
-        ({{ state_attr(''sensor.waterbewaking_threshold'', ''percentage'') | int(0) }}% boven het gemiddelde van {{ state_attr(''sensor.waterbewaking_average'', ''reference_days'') or 7 }} dagen)'
+        Drempel: **{{ ((d | float(0)) * 1000) | round(0) | int if is_number(d) else '–' }} L**
+        ({{ state_attr('sensor.waterbewaking_threshold', 'percentage') | int(0) }}% boven het gemiddelde van {{ state_attr('sensor.waterbewaking_average', 'reference_days') or 7 }} dagen)
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
-    - type: markdown
       view_layout:
         grid-column: span 2
-      content: '{% set rec = state_attr(''sensor.waterbewaking_last_session'', ''recent'') or [] %}
+- title: Tapbeurten
+  path: tapbeurten
+  icon: mdi:water-sync
+  type: panel
+  background: 'radial-gradient(circle at 25% 15%, #0c2a43 0%, #0b1120 55%, #04060c 100%) fixed'
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(4, minmax(0, 1fr))
+      grid-gap: 10px
+      margin: 8px 8px 0 8px
+      align-items: start
+      mediaquery:
+        '(max-width: 1100px)':
+          grid-template-columns: repeat(2, minmax(0, 1fr))
+        '(max-width: 600px)':
+          grid-template-columns: minmax(0, 1fr)
+    cards:
+    - type: markdown
+      text_only: true
+      content: '## 🚿 Tapbeurten'
+      card_mod:
+        style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
+      view_layout:
+        grid-column: 1 / -1
+    - type: markdown
+      content: |-
+        {% set labels = {'shower': '🚿 Douche', 'toilet': '🚽 Toilet', 'washer': '🧺 Wasmachine', 'dishwasher': '🍽️ Vaatwasser', 'known': '🌱 Bekend verbruik', 'tap': '🚰 Kraan/overig'} %}
+        {% set t = state_attr('sensor.waterbewaking_sessions_today', 'by_type') or {} %}
+        ### Vandaag per soort
 
+        | Soort | Aantal | Liter |
+        |:--|--:|--:|
+        {% for k, l in labels.items() if k in t -%}
+        | {{ l }} | {{ t[k].count }} | {{ t[k].liters | round(0) | int }} |
+        {% endfor %}
+        {% if not t %}_Nog geen tapbeurten vandaag._{% endif %}
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: span 2
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: sensor.waterbewaking_last_session
+        name: Liters
+      - entity: sensor.waterbewaking_last_session_duration
+        name: Duur
+      - entity: sensor.waterbewaking_last_session_flow
+        name: Gemiddelde stroming
+      - entity: sensor.waterbewaking_last_session_hot_water
+        name: Warm water
+      - entity: sensor.waterbewaking_sessions_today
+        name: Tapbeurten vandaag
+      - entity: sensor.waterbewaking_current_session
+        name: Lopende tapbeurt
+      title: Laatste tapbeurt
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      view_layout:
+        grid-column: span 2
+    - type: markdown
+      content: |-
+        {% set labels = {'shower': '🚿 Douche', 'toilet': '🚽 Toilet', 'washer': '🧺 Wasmachine', 'dishwasher': '🍽️ Vaatwasser', 'known': '🌱 Bekend verbruik', 'tap': '🚰 Kraan/overig'} %}
+        {% set rec = state_attr('sensor.waterbewaking_last_session', 'recent') or [] %}
         ### Laatste tapbeurten
 
-
-        | Tijd | Liter | Duur | L/min | Warm |
-
-        |:--|--:|--:|--:|--:|
-
+        | Tijd | Soort | Liter | Duur | Warm |
+        |:--|:--|--:|--:|--:|
         {% for r in rec -%}
-
-        | {{ as_local(as_datetime(r.end)).strftime(''%H:%M'') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ r.avg_flow }} | {{ (r.hot_water_pct | round(0) | int ~ ''%'') if r.hot_water_pct is not none else ''–'' }} |
-
+        | {{ as_local(as_datetime(r.end)).strftime('%H:%M') }} | {{ labels.get(r.type, '–') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ (r.hot_water_pct | round(0) | int ~ '%') if r.hot_water_pct is not none else '–' }} |
         {% endfor %}
-
-        {% if not rec %}_Nog geen tapbeurten._{% endif %}'
+        {% if not rec %}_Nog geen tapbeurten._{% endif %}
       card_mod:
         style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
-    - type: vertical-stack
       view_layout:
         grid-column: span 2
+    - type: markdown
+      content: |-
+        {% set rec = state_attr('sensor.waterbewaking_last_shower_cost', 'recent') %}
+        ### Laatste douchebeurten
+
+        {% if rec is none %}_Stel een water- of gasprijs in (Config) en een warmwater-sensor (Configureren) om douchekosten te zien._{% else -%}
+        | Dag | Tijd | Liter | Duur | Gas | Kosten |
+        |:--|:--|--:|--:|--:|--:|
+        {% for r in rec -%}
+        {% set e = as_local(as_datetime(r.end)) -%}
+        | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.gas_pending else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
+        {% endfor %}
+        {% if not rec %}_Nog geen douchebeurten._{% endif %}{% endif %}
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: span 2
+- title: Kosten
+  path: kosten
+  icon: mdi:cash
+  type: panel
+  background: 'radial-gradient(circle at 25% 15%, #0c2a43 0%, #0b1120 55%, #04060c 100%) fixed'
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(4, minmax(0, 1fr))
+      grid-gap: 10px
+      margin: 8px 8px 0 8px
+      align-items: start
+      mediaquery:
+        '(max-width: 1100px)':
+          grid-template-columns: repeat(2, minmax(0, 1fr))
+        '(max-width: 600px)':
+          grid-template-columns: minmax(0, 1fr)
+    cards:
+    - type: markdown
+      text_only: true
+      content: '## 💶 Kosten'
+      card_mod:
+        style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
+      view_layout:
+        grid-column: 1 / -1
+    - type: grid
+      columns: 4
+      square: false
       cards:
-      - type: entities
-        title: Bewaking
-        show_header_toggle: false
-        entities:
-        - entity: binary_sensor.waterbewaking_water_running
-          name: Water loopt
-        - entity: sensor.waterbewaking_continuous_flow
-          name: Onafgebroken stroming
-        - entity: sensor.waterbewaking_last_flow
-          name: Laatste stroming
-          format: relative
-        - entity: binary_sensor.waterbewaking_night_window
-          name: Nachtbewaking
-        - entity: sensor.waterbewaking_days_above_threshold
-          name: Dagen boven drempel
-        - entity: binary_sensor.waterbewaking_toilet_leak
-          name: Lekkend toilet
-        - entity: binary_sensor.waterbewaking_meter_ok
-          name: Watermeter bereikbaar
-        - entity: binary_sensor.waterbewaking_away
-          name: Afwezig
-        - entity: binary_sensor.waterbewaking_excluded_usage
-          name: Bekend verbruik actief
-        - entity: binary_sensor.waterbewaking_frost
-          name: Vorst
+      - type: custom:button-card
+        template: wm_cijfer
+        name: Vandaag
+        icon: mdi:calendar-today
+        variables:
+          kleur: '#eab308'
+        label: '[[[ const s = states[''sensor.waterbewaking_cost_today'']; if (!s) return ''Geen prijs''; const v = parseFloat(s.state); return isNaN(v) ? ''Onbekend'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); ]]]'
+        triggers_update:
+        - sensor.waterbewaking_cost_today
+      - type: custom:button-card
+        template: wm_cijfer
+        name: Deze maand
+        icon: mdi:calendar-month
+        variables:
+          kleur: '#f59e0b'
+        label: '[[[ const s = states[''sensor.waterbewaking_cost_month'']; if (!s) return ''Geen prijs''; const v = parseFloat(s.state); return isNaN(v) ? ''Onbekend'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); ]]]'
+        triggers_update:
+        - sensor.waterbewaking_cost_month
+      - type: custom:button-card
+        template: wm_cijfer
+        name: Dit jaar
+        icon: mdi:calendar
+        variables:
+          kleur: '#f97316'
+        label: '[[[ const s = states[''sensor.waterbewaking_cost_year'']; if (!s) return ''Geen prijs''; const v = parseFloat(s.state); return isNaN(v) ? ''Onbekend'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); ]]]'
+        triggers_update:
+        - sensor.waterbewaking_cost_year
+      - type: custom:button-card
+        template: wm_cijfer
+        name: Laatste douche
+        icon: mdi:shower-head
+        variables:
+          kleur: '#fb923c'
+        label: '[[[ const s = states[''sensor.waterbewaking_last_shower_cost'']; if (!s) return ''Geen prijs''; const v = parseFloat(s.state); return isNaN(v) ? ''Onbekend'' : ''€ '' + v.toFixed(2).replace(''.'', '',''); ]]]'
+        triggers_update:
+        - sensor.waterbewaking_last_shower_cost
+      view_layout:
+        grid-column: 1 / -1
+    - type: statistics-graph
+      title: Kosten per dag (€)
+      chart_type: bar
+      period: day
+      days_to_show: 30
+      stat_types:
+      - change
+      entities:
+      - entity: sensor.waterbewaking_cost_today
+        name: Kosten
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      view_layout:
+        grid-column: span 2
+    - type: statistics-graph
+      title: Kosten per maand (€)
+      chart_type: bar
+      period: month
+      days_to_show: 365
+      stat_types:
+      - change
+      entities:
+      - entity: sensor.waterbewaking_cost_month
+        name: Kosten
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      view_layout:
+        grid-column: span 2
+    - type: markdown
+      content: |-
+        {% set c = 'sensor.waterbewaking_cost_' %}
+        {% macro eur(v) %}{{ ('€ ' ~ '%.2f' | format(v | float(0))) | replace('.', ',') if is_number(v) else '–' }}{% endmacro %}
+        ### Kosten
+
+        {% if states(c ~ 'today') in ['unknown', 'unavailable'] and not states.sensor.waterbewaking_cost_today %}_Stel een waterprijs in op de Config-tab._{% else -%}
+        | | Totaal | Verbruik | Vastrecht |
+        |:--|--:|--:|--:|
+        | Vandaag | **{{ eur(states(c ~ 'today')) }}** | {{ eur(state_attr(c ~ 'today', 'usage_cost')) }} | {{ eur(state_attr(c ~ 'today', 'fixed_cost')) }} |
+        | Deze maand | **{{ eur(states(c ~ 'month')) }}** | {{ eur(state_attr(c ~ 'month', 'usage_cost')) }} | {{ eur(state_attr(c ~ 'month', 'fixed_cost')) }} |
+        | Dit jaar | **{{ eur(states(c ~ 'year')) }}** | {{ eur(state_attr(c ~ 'year', 'usage_cost')) }} | {{ eur(state_attr(c ~ 'year', 'fixed_cost')) }} |
+
+        Waterprijs: **{{ eur(states('sensor.waterbewaking_water_price')) }}/m³**{% endif %}
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: span 2
+    - type: markdown
+      content: |-
+        {% set rec = state_attr('sensor.waterbewaking_last_shower_cost', 'recent') %}
+        ### Laatste douchebeurten
+
+        {% if rec is none %}_Stel een water- of gasprijs in (Config) en een warmwater-sensor (Configureren) om douchekosten te zien._{% else -%}
+        | Dag | Tijd | Liter | Duur | Gas | Kosten |
+        |:--|:--|--:|--:|--:|--:|
+        {% for r in rec -%}
+        {% set e = as_local(as_datetime(r.end)) -%}
+        | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.gas_pending else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
+        {% endfor %}
+        {% if not rec %}_Nog geen douchebeurten._{% endif %}{% endif %}
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: span 2
+- title: Bewaking
+  path: bewaking
+  icon: mdi:shield-check
+  type: panel
+  background: 'radial-gradient(circle at 25% 15%, #0c2a43 0%, #0b1120 55%, #04060c 100%) fixed'
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(4, minmax(0, 1fr))
+      grid-gap: 10px
+      margin: 8px 8px 0 8px
+      align-items: start
+      mediaquery:
+        '(max-width: 1100px)':
+          grid-template-columns: repeat(2, minmax(0, 1fr))
+        '(max-width: 600px)':
+          grid-template-columns: minmax(0, 1fr)
+    cards:
+    - type: markdown
+      text_only: true
+      content: '## 🛡️ Bewaking'
+      card_mod:
+        style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
+      view_layout:
+        grid-column: 1 / -1
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: binary_sensor.waterbewaking_water_running
+        name: Water loopt
+      - entity: sensor.waterbewaking_continuous_flow
+        name: Onafgebroken stroming
+      - entity: sensor.waterbewaking_last_flow
+        name: Laatste stroming
+        format: relative
+      - entity: binary_sensor.waterbewaking_leak
+        name: Lekkage
+      - entity: binary_sensor.waterbewaking_night_window
+        name: Nachtbewaking
+      - entity: binary_sensor.waterbewaking_toilet_leak
+        name: Lekkend toilet
+      - entity: binary_sensor.waterbewaking_abnormal_usage
+        name: Afwijkend verbruik
+      - entity: sensor.waterbewaking_days_above_threshold
+        name: Dagen boven drempel
+      - entity: binary_sensor.waterbewaking_meter_ok
+        name: Watermeter bereikbaar
+      - entity: binary_sensor.waterbewaking_away
+        name: Afwezig
+      - entity: binary_sensor.waterbewaking_excluded_usage
+        name: Bekend verbruik actief
+      - entity: binary_sensor.waterbewaking_frost
+        name: Vorst
+      title: Status
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      view_layout:
+        grid-column: span 2
+    - type: vertical-stack
+      cards:
+      - type: custom:apexcharts-card
+        header:
+          show: true
+          title: Stroming · 24 uur (L/min)
+        graph_span: 24h
+        apex_config:
+          chart:
+            height: 240
+            background: transparent
+            foreColor: '#cbd5e1'
+          theme:
+            mode: dark
+          grid:
+            borderColor: rgba(255,255,255,0.07)
+          fill:
+            type: gradient
+            gradient:
+              opacityFrom: 0.5
+              opacityTo: 0.05
+        series:
+        - entity: sensor.waterbewaking_flow
+          name: Stroming
+          type: area
+          color: '#22d3ee'
+          curve: stepline
+          stroke_width: 2
+          float_precision: 1
+        - entity: binary_sensor.waterbewaking_leak
+          name: Lekalarm
+          type: line
+          color: '#ef4444'
+          curve: stepline
+          stroke_width: 2
+          transform: 'return x === ''on'' ? 1 : 0;'
         card_mod:
-          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+          style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); }'
+        view_layout:
+          grid-column: span 1
       - type: grid
         columns: 5
         square: false
         cards:
         - type: custom:button-card
           template: wm_knop
-          entity: switch.waterbewaking_leak_test
+          name: '[[[ return entity.state === ''on'' ? ''Vakantie aan'' : ''Vakantie''; ]]]'
+          icon: mdi:palm-tree
+          variables:
+            kleur: '[[[ return entity.state === ''on'' ? ''#22d3ee'' : ''#94a3b8''; ]]]'
+          tap_action:
+            action: toggle
+          entity: switch.waterbewaking_vacation
+        - type: custom:button-card
+          template: wm_knop
           name: '[[[ return entity.state === ''on'' ? ''Stop lektest'' : ''Lektest''; ]]]'
           icon: mdi:test-tube
           variables:
@@ -691,6 +1366,7 @@ views:
             action: toggle
             confirmation:
               text: Lekalarm 5 minuten simuleren en een TEST-melding sturen? De hoofdkraan wordt niet bediend.
+          entity: switch.waterbewaking_leak_test
         - type: custom:button-card
           template: wm_knop
           name: Testmelding
@@ -698,10 +1374,23 @@ views:
           variables:
             kleur: '#22c55e'
           tap_action:
-            action: call-service
-            service: button.press
-            data:
+            action: perform-action
+            perform_action: button.press
+            target:
               entity_id: button.waterbewaking_test_notification
+        - type: custom:button-card
+          template: wm_knop
+          name: Weekrapport
+          icon: mdi:file-chart
+          variables:
+            kleur: '#eab308'
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.waterbewaking_send_report
+            confirmation:
+              text: Het weekrapport nu versturen?
         - type: custom:button-card
           template: wm_knop
           name: Alarmen resetten
@@ -709,29 +1398,247 @@ views:
           variables:
             kleur: '#f97316'
           tap_action:
-            action: call-service
-            service: button.press
-            data:
+            action: perform-action
+            perform_action: button.press
+            target:
               entity_id: button.waterbewaking_reset_alarm
             confirmation:
               text: Teller afwijkend verbruik en toilet-alarm resetten?
-        - type: custom:button-card
-          template: wm_knop
-          name: Ververs statistiek
-          icon: mdi:refresh
-          variables:
-            kleur: '#38bdf8'
-          tap_action:
-            action: call-service
-            service: button.press
-            data:
-              entity_id: button.waterbewaking_refresh_statistics
-        - type: custom:button-card
-          template: wm_knop
-          entity: switch.waterbewaking_vacation
-          name: '[[[ return entity.state === ''on'' ? ''Vakantie aan'' : ''Vakantie''; ]]]'
-          icon: mdi:palm-tree
-          variables:
-            kleur: '[[[ return entity.state === ''on'' ? ''#22d3ee'' : ''#94a3b8''; ]]]'
-          tap_action:
-            action: toggle
+      view_layout:
+        grid-column: span 2
+- title: Config
+  path: config
+  icon: mdi:cog
+  type: panel
+  background: 'radial-gradient(circle at 25% 15%, #0c2a43 0%, #0b1120 55%, #04060c 100%) fixed'
+  cards:
+  - type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(3, minmax(0, 1fr))
+      grid-gap: 10px
+      margin: 8px 8px 0 8px
+      align-items: start
+      mediaquery:
+        '(max-width: 1100px)':
+          grid-template-columns: repeat(2, minmax(0, 1fr))
+        '(max-width: 600px)':
+          grid-template-columns: minmax(0, 1fr)
+    cards:
+    - type: markdown
+      text_only: true
+      content: '## ⚙️ Instellingen'
+      card_mod:
+        style: 'ha-card { background: none !important; box-shadow: none !important; border: none !important; padding: 2px 8px 0 8px; color: #ffffff; } ha-markdown { --primary-text-color: #e2e8f0; }'
+      view_layout:
+        grid-column: 1 / -1
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: switch.waterbewaking_notify_night_leak
+        name: 'Melden: lek ''s nachts'
+      - entity: switch.waterbewaking_notify_abnormal
+        name: 'Melden: afwijkend verbruik'
+      - entity: switch.waterbewaking_notify_toilet
+        name: 'Melden: lekkend toilet'
+      - entity: switch.waterbewaking_notify_health
+        name: 'Melden: meter onbereikbaar'
+      - entity: switch.waterbewaking_notify_away
+        name: 'Melden: stroming bij afwezigheid'
+      - entity: switch.waterbewaking_notify_frost
+        name: 'Melden: vorst'
+      - entity: switch.waterbewaking_vacation_report
+        name: Dagelijks vakantiebericht
+      - entity: button.waterbewaking_test_notification
+        name: Testmelding sturen
+      title: Meldingen
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:bell
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: switch.waterbewaking_report_enabled
+        name: Weekrapport
+      - entity: select.waterbewaking_report_weekday
+        name: 'Weekrapport: dag'
+      - entity: time.waterbewaking_report_time
+        name: 'Weekrapport: tijd'
+      - entity: switch.waterbewaking_report_usage
+        name: 'Weekrapport: verbruik'
+      - entity: switch.waterbewaking_report_costs
+        name: 'Weekrapport: kosten'
+      - entity: switch.waterbewaking_report_sessions
+        name: 'Weekrapport: tapbeurten'
+      - entity: switch.waterbewaking_report_alerts
+        name: 'Weekrapport: meldingen'
+      - entity: button.waterbewaking_send_report
+        name: Weekrapport nu sturen
+      title: Weekrapport
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:file-chart
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: time.waterbewaking_night_start
+        name: Start nachtbewaking
+      - entity: time.waterbewaking_night_end
+        name: Einde nachtbewaking
+      - entity: number.waterbewaking_flow_window
+        name: Water telt als lopend gedurende
+      - entity: number.waterbewaking_leak_duration
+        name: Onafgebroken stroming voor lek
+      - entity: number.waterbewaking_health_grace
+        name: Meter onbereikbaar voor alarm
+      - entity: number.waterbewaking_away_leak_duration
+        name: Stroming bij afwezigheid voor alarm
+      - entity: number.waterbewaking_exclude_grace
+        name: 'Bekend verbruik: nog uitsluiten na stoppen'
+      - entity: number.waterbewaking_frost_temp
+        name: Vorst onder
+      title: Lekdetectie
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:pipe-leak
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: number.waterbewaking_alarm_percentage
+        name: Alarmdrempel boven gemiddelde
+      - entity: number.waterbewaking_alarm_days
+        name: Dagen boven drempel voor alarm
+      - entity: select.waterbewaking_threshold_mode
+        name: Drempel gebaseerd op
+      - entity: number.waterbewaking_reference_days
+        name: Dagen in voortschrijdend gemiddelde
+      - entity: number.waterbewaking_weekday_weeks
+        name: Weken voor weekdaggemiddelde
+      - entity: time.waterbewaking_check_time
+        name: Tijd dagelijkse controle
+      title: Dagverbruik
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:chart-bell-curve-cumulative
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: select.waterbewaking_washer_entity
+        name: Vermogenssensor wasmachine
+      - entity: number.waterbewaking_washer_power
+        name: Wasmachine aan boven
+      - entity: select.waterbewaking_dishwasher_entity
+        name: Vermogenssensor vaatwasser
+      - entity: number.waterbewaking_dishwasher_power
+        name: Vaatwasser aan boven
+      - entity: number.waterbewaking_appliance_grace
+        name: Pauze apparaat toegestaan
+      - entity: number.waterbewaking_flush_min_volume
+        name: 'Toiletspoeling: minimaal'
+      - entity: number.waterbewaking_flush_max_volume
+        name: 'Toiletspoeling: maximaal'
+      - entity: number.waterbewaking_flush_max_duration
+        name: 'Toiletspoeling: maximale duur'
+      title: Herkenning tapbeurten
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:water-sync
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: select.waterbewaking_price_mode
+        name: Bron waterprijs
+      - entity: number.waterbewaking_water_price
+        name: Waterprijs (vast)
+      - entity: number.waterbewaking_water_fixed_yearly
+        name: Vastrecht per jaar
+      - entity: select.waterbewaking_gas_price_mode
+        name: Bron gasprijs
+      - entity: number.waterbewaking_gas_price
+        name: Gasprijs (vast)
+      title: Kosten
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:cash
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: number.waterbewaking_shower_min_volume
+        name: 'Douche: minimaal volume'
+      - entity: number.waterbewaking_shower_min_duration
+        name: 'Douche: minimale duur'
+      - entity: number.waterbewaking_shower_min_hot
+        name: 'Douche: minimaal warm water'
+      - entity: select.waterbewaking_gas_mode
+        name: Gasverbruik per douchebeurt
+      - entity: number.waterbewaking_cold_temp
+        name: Temperatuur koud water
+      - entity: number.waterbewaking_shower_temp
+        name: Douchetemperatuur
+      - entity: number.waterbewaking_boiler_efficiency
+        name: Rendement ketel
+      - entity: number.waterbewaking_gas_meter_delay
+        name: Gasmeter uitlezen na douche
+      title: Douche
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:shower-head
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: number.waterbewaking_gap_tolerance
+        name: Pauze binnen één tapbeurt
+      - entity: number.waterbewaking_min_session_volume
+        name: Minimale tapbeurt
+      - entity: switch.waterbewaking_toilet_enabled
+        name: Lekkend toilet detecteren
+      - entity: switch.waterbewaking_toilet_only_night
+        name: 'Toiletlek: alleen ''s nachts'
+      - entity: number.waterbewaking_toilet_min_volume
+        name: 'Toiletlek: minimale bijvulling'
+      - entity: number.waterbewaking_toilet_max_volume
+        name: 'Toiletlek: maximale bijvulling'
+      - entity: number.waterbewaking_toilet_tolerance
+        name: 'Toiletlek: marge voor gelijk'
+      - entity: number.waterbewaking_toilet_repeat
+        name: 'Toiletlek: aantal gelijke bijvullingen'
+      - entity: number.waterbewaking_toilet_window
+        name: 'Toiletlek: binnen'
+      - entity: number.waterbewaking_toilet_clear
+        name: 'Toiletlek: wissen na'
+      title: Tapbeurten & lekkend toilet
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:toilet
+    - type: entities
+      show_header_toggle: false
+      state_color: true
+      entities:
+      - entity: switch.waterbewaking_valve_on_leak
+        name: Hoofdkraan dicht bij lek 's nachts
+      - entity: switch.waterbewaking_valve_on_toilet
+        name: Hoofdkraan dicht bij lekkend toilet
+      - entity: switch.waterbewaking_valve_on_away
+        name: Hoofdkraan dicht bij stroming tijdens afwezigheid
+      - entity: button.waterbewaking_reset_alarm
+        name: Alarmen resetten
+      - entity: button.waterbewaking_refresh_statistics
+        name: Statistiek verversen
+      title: Hoofdkraan
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
+      icon: mdi:valve
+    - type: markdown
+      content: Bronnen (meter, stromings-, warmwater- en gasmeter-sensor, meldingsactie, aanwezigheid, bekend verbruik, buitentemperatuur, prijs-sensoren en hoofdkraan) stel je in via **Instellingen › Apparaten en diensten › Waterbewaking › Configureren**.
+      card_mod:
+        style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; padding: 4px 8px; }'
+      view_layout:
+        grid-column: 1 / -1

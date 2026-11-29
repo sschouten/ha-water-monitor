@@ -160,9 +160,11 @@ For one row per session, store the `waterbewaking_session` event with an automat
 
 [`dashboards/water-dashboard.yaml`](dashboards/water-dashboard.yaml) is a complete dark tablet-style dashboard. To use it, create a new dashboard, open **Edit › Raw configuration editor** and paste the YAML. It needs no changes.
 
-Requires (HACS): button-card, Mushroom, layout-card, card-mod and apexcharts-card.
+Tabs: **Water** (overview; tap a tile to open a pop-up with details), **Grafieken** (charts), **Tapbeurten** (sessions per type), **Kosten** (costs), **Bewaking** (monitoring and controls) and **Config** (all settings).
 
-The charts use the statistics of `sensor.waterbewaking_meter_reading`, which start at installation. For older history, replace it in the 3 charts with your own meter sensor.
+Requires (HACS): button-card, Mushroom, Bubble Card, layout-card, card-mod and apexcharts-card.
+
+The charts use the statistics of `sensor.waterbewaking_meter_reading`, which start at installation. For older history, replace it in the charts with your own meter sensor.
 
 | Overview | Charts | Monitoring |
 |---|---|---|
