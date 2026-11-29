@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 – Insight and costs (in progress)
+## 1.4.0 – Insight and costs
 
 - New: **water costs** today, this month and this year (`sensor.waterbewaking_cost_today`, `_cost_month`, `_cost_year`). Choose a fixed price per m³ or a price sensor; the yearly fixed charge is added pro rata. `sensor.waterbewaking_water_price` shows the current price.
 - New: **costs per shower**, water + gas (`sensor.waterbewaking_last_shower_cost`). A shower is a hot water session above a minimum volume, duration and hot share. Gas is calculated from litres and temperatures, or read from a gas meter; gas price fixed or from a sensor.
