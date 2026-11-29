@@ -1,11 +1,15 @@
 """v1.4: water costs and shower costs."""
 
+from unittest.mock import patch
+
 import pytest
 from freezegun.api import FrozenDateTimeFactory
+from pytest_homeassistant_custom_component.common import async_mock_service
 
 from homeassistant.core import HomeAssistant
 
 from .test_features import _setup, _step
+from .test_integration import _days
 
 GAS = "sensor.gasmeter"
 WATER_PRICE = "sensor.water_price"
@@ -175,3 +179,139 @@ async def test_costs_survive_reload(
     await hass.async_block_till_done()
     # Still 0.10, not re-priced at 3.0
     assert float(_state(hass, "cost_today").state) == pytest.approx(0.10)
+
+
+POWER_WASHER = "sensor.wasmachine_stekker_power"
+
+
+async def test_setting_entities_apply_without_reload(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to("2026-11-29 08:00:00+01:00")
+    entry = await _setup(hass)
+    monitor = entry.runtime_data
+    state = hass.states.get("number.waterbewaking_leak_duration")
+    assert float(state.state) == 30
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.waterbewaking_leak_duration", "value": 60},
+        blocking=True,
+    )
+    assert monitor.leak_duration.total_seconds() == 3600
+    await hass.services.async_call(
+        "time", "set_value", {"entity_id": "time.waterbewaking_night_start", "time": "22:30:00"},
+        blocking=True,
+    )
+    assert monitor.night_start.hour == 22 and monitor.night_start.minute == 30
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": "switch.waterbewaking_notify_toilet"}, blocking=True
+    )
+    assert monitor.opt("notify_toilet") is False
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": "select.waterbewaking_report_weekday", "option": "fri"}, blocking=True,
+    )
+    assert hass.states.get("select.waterbewaking_report_weekday").state == "fri"
+    # Setting a water price creates the cost sensors (reload)
+    assert _state(hass, "cost_today") is None
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.waterbewaking_water_price", "value": 1.5},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert _state(hass, "cost_today") is not None
+    # Stored: survives a reload
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.leak_duration.total_seconds() == 3600
+    assert float(hass.states.get("number.waterbewaking_water_price").state) == 1.5
+
+
+async def test_appliance_select_lists_power_sensors(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    hass.states.async_set(POWER_WASHER, "0.5", {"device_class": "power", "unit_of_measurement": "W"})
+    hass.states.async_set("sensor.temp", "20", {"device_class": "temperature"})
+    await _setup(hass)
+    options = hass.states.get("select.waterbewaking_washer_entity").attributes["options"]
+    assert options[0] == "none"
+    assert POWER_WASHER in options
+    assert "sensor.temp" not in options
+
+
+async def test_recognition_and_weekly_report(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to("2026-11-27 08:00:00+01:00")
+    hass.states.async_set(POWER_WASHER, "0.5", {"device_class": "power", "unit_of_measurement": "W"})
+    calls = async_mock_service(hass, "whatsapp", "send_message")
+    entry = await _setup(hass, options={"water_price": 2.0, "gas_price": 1.0})
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": "select.waterbewaking_washer_entity", "option": POWER_WASHER}, blocking=True,
+    )
+    await hass.async_block_till_done()
+    # Shower
+    value = await _shower(hass, freezer)
+    assert _state(hass, "last_session").attributes["type"] == "shower"
+    # Toilet flush: 6 L, cold, 1 minute
+    await _step(hass, freezer, 1, flow=6.0)
+    value += 0.006
+    await _step(hass, freezer, 60, meter=value, flow=0.0)
+    for _ in range(12):
+        await _step(hass, freezer, 15)
+    assert _state(hass, "last_session").attributes["type"] == "toilet"
+    # Washing machine running: its water intake is a washer session
+    hass.states.async_set(POWER_WASHER, "40", {"device_class": "power", "unit_of_measurement": "W"})
+    await _step(hass, freezer, 15)
+    await _step(hass, freezer, 1, flow=8.0)
+    for _ in range(2):
+        value += 0.008
+        await _step(hass, freezer, 60, meter=value)
+    await _step(hass, freezer, 1, flow=0.0)
+    for _ in range(12):
+        await _step(hass, freezer, 15)
+    assert _state(hass, "last_session").attributes["type"] == "washer"
+    by_type = _state(hass, "sessions_today").attributes["by_type"]
+    assert by_type["shower"]["count"] == 1
+    assert by_type["toilet"] == {"count": 1, "liters": 6.0}
+    assert by_type["washer"]["liters"] == 16.0
+    # Report sent on the chosen weekday at the chosen time (default Monday 09:00)
+    monitor = entry.runtime_data
+    monitor.alert_log.append({"ts": "2026-11-28T03:00:00+00:00", "type": "night_leak"})
+    hass.states.async_set(POWER_WASHER, "0.5", {"device_class": "power", "unit_of_measurement": "W"})
+    freezer.move_to("2026-11-30 08:59:50+01:00")
+    with patch.object(monitor, "async_fetch_days", return_value=_days([0.3] * 14)):
+        await _step(hass, freezer, 15)
+        await hass.async_block_till_done()
+    reports = [c for c in calls if "Weekrapport" in c.data["message"]]
+    assert len(reports) == 1
+    text = reports[0].data["message"]
+    assert "Verbruik: 2.100 L (gem. 300 L/dag)" in text
+    assert "Week ervoor: 2.100 L (+0%)" in text
+    assert "Douche: 1×" in text and "Toilet: 1× · 6 L" in text and "Wasmachine: 1×" in text
+    assert "Kosten: €" in text
+    assert "Lek 's nachts 1×" in text
+
+
+async def test_report_parts_can_be_switched_off(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to("2026-11-30 08:00:00+01:00")
+    calls = async_mock_service(hass, "whatsapp", "send_message")
+    entry = await _setup(hass)
+    for part in ("report_usage", "report_sessions"):
+        await hass.services.async_call(
+            "switch", "turn_off", {"entity_id": f"switch.waterbewaking_{part}"}, blocking=True
+        )
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.waterbewaking_send_report"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    text = calls[-1].data["message"]
+    assert "Weekrapport" in text
+    assert "Verbruik" not in text and "Tapbeurten" not in text
+    assert "Meldingen: geen" in text
+    assert "Kosten" not in text  # no price configured

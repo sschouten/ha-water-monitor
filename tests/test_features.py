@@ -190,7 +190,7 @@ async def test_valve_closes_on_night_leak(
 
 
 async def test_options_flow_sections(recorder_mock, hass: HomeAssistant) -> None:
-    entry = await _setup(hass)
+    entry = await _setup(hass, options={"leak_duration": 45, "night_start": "23:00:00"})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "form"
     with patch(
@@ -201,41 +201,28 @@ async def test_options_flow_sections(recorder_mock, hass: HomeAssistant) -> None
             result["flow_id"],
             {
                 "bronnen": {"flow_entity": FLOW},
-                "meldingen": {
-                    "notify_action": "whatsapp.send_message",
-                    "notify_target": "999@g.us",
-                    "notify_night_leak": True,
-                    "notify_abnormal": True,
-                    "notify_toilet": False,
-                    "notify_health": True,
-                },
-                "lekkage": {"night_start": "23:00:00", "night_end": "06:00:00", "flow_window": 15, "leak_duration": 45, "health_grace": 10},
-                "tapbeurten": {"gap_tolerance": 150, "min_session_volume": 1},
-                "toilet": {"toilet_enabled": True, "toilet_only_night": True, "toilet_min_volume": 0.5, "toilet_max_volume": 3, "toilet_tolerance": 1, "toilet_repeat": 4, "toilet_window": 60, "toilet_clear": 120},
-                "hoofdkraan": {"valve_on_leak": False, "valve_on_toilet": False},
-                "afwezigheid": {"presence_entity": "group.presence_home", "away_leak_duration": 5, "notify_away": True, "valve_on_away": False, "vacation_report": True},
-                "uitsluiten": {"exclude_entities": ["valve.gras"], "exclude_grace": 5},
-                "vorst": {"frost_temp": 0, "notify_frost": True},
-                "verbruik": {"alarm_percentage": 30, "alarm_days": 3, "threshold_mode": "weekday", "reference_days": 7, "weekday_weeks": 4, "check_time": "00:05:00"},
-                "kosten": {"price_mode": "fixed", "water_price": 1.85, "water_fixed_yearly": 60},
-                "douche": {"shower_min_volume": 15, "shower_min_duration": 2, "shower_min_hot": 50, "gas_mode": "calculated", "cold_temp": 10, "shower_temp": 40, "boiler_efficiency": 90, "gas_meter_delay": 5, "gas_price_mode": "fixed", "gas_price": 1.2},
+                "meldingen": {"notify_action": "whatsapp.send_message", "notify_target": "999@g.us"},
+                "afwezigheid": {"presence_entity": "group.presence_home"},
+                "uitsluiten": {"exclude_entities": ["valve.gras"]},
+                "vorst": {},
+                "prijzen": {},
+                "hoofdkraan": {},
             },
         )
         await hass.async_block_till_done()
     assert result["type"] == "create_entry"
     assert entry.options["notify_target"] == "999@g.us"
     assert entry.options["hot_water_entity"] == ""
-    assert entry.options["leak_duration"] == 45
-    assert entry.runtime_data.night_start.hour == 23
     assert entry.options["exclude_entities"] == ["valve.gras"]
     assert entry.options["outdoor_temp_entity"] == ""
-    assert entry.options["water_price"] == 1.85
     assert entry.options["water_price_entity"] == ""
-    assert hass.states.get("sensor.waterbewaking_cost_today") is not None
+    # Settings from the old options were migrated and survive the new options
+    monitor = entry.runtime_data
+    assert monitor.leak_duration.total_seconds() == 45 * 60
+    assert monitor.night_start.hour == 23
+    assert float(hass.states.get("number.waterbewaking_leak_duration").state) == 45
     # Hot water sensor removed -> entity no longer created after reload
-    assert entry.runtime_data.hot_water_entity is None
-
-
+    assert monitor.hot_water_entity is None
 
 async def test_liter_meter_without_flow_sensor(
     recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory

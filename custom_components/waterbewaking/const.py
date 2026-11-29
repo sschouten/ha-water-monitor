@@ -98,6 +98,28 @@ CONF_GAS_PRICE_MODE = "gas_price_mode"
 CONF_GAS_PRICE = "gas_price"
 CONF_GAS_PRICE_ENTITY = "gas_price_entity"
 
+# Tap session recognition
+CONF_FLUSH_MIN_VOLUME = "flush_min_volume"
+CONF_FLUSH_MAX_VOLUME = "flush_max_volume"
+CONF_FLUSH_MAX_DURATION = "flush_max_duration"
+CONF_WASHER_ENTITY = "washer_entity"
+CONF_WASHER_POWER = "washer_power"
+CONF_DISHWASHER_ENTITY = "dishwasher_entity"
+CONF_DISHWASHER_POWER = "dishwasher_power"
+CONF_APPLIANCE_GRACE = "appliance_grace"
+NO_ENTITY = "none"
+SESSION_TYPES = ("shower", "toilet", "washer", "dishwasher", "known", "tap")
+
+# Weekly report
+CONF_REPORT_ENABLED = "report_enabled"
+CONF_REPORT_WEEKDAY = "report_weekday"
+CONF_REPORT_TIME = "report_time"
+CONF_REPORT_USAGE = "report_usage"
+CONF_REPORT_COSTS = "report_costs"
+CONF_REPORT_SESSIONS = "report_sessions"
+CONF_REPORT_ALERTS = "report_alerts"
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
 # Physics for the calculated gas use of a shower
 WATER_HEAT_KJ_PER_L_K = 4.186
 GAS_MJ_PER_M3 = 35.17  # Dutch natural gas, gross calorific value (bovenwaarde)
@@ -160,6 +182,21 @@ DEFAULTS: dict[str, object] = {
     CONF_GAS_PRICE_MODE: PRICE_FIXED,
     CONF_GAS_PRICE: 0.0,
     CONF_GAS_PRICE_ENTITY: "",
+    CONF_FLUSH_MIN_VOLUME: 3.0,
+    CONF_FLUSH_MAX_VOLUME: 9.0,
+    CONF_FLUSH_MAX_DURATION: 120,
+    CONF_WASHER_ENTITY: NO_ENTITY,
+    CONF_WASHER_POWER: 5,
+    CONF_DISHWASHER_ENTITY: NO_ENTITY,
+    CONF_DISHWASHER_POWER: 5,
+    CONF_APPLIANCE_GRACE: 5,
+    CONF_REPORT_ENABLED: True,
+    CONF_REPORT_WEEKDAY: "mon",
+    CONF_REPORT_TIME: "09:00:00",
+    CONF_REPORT_USAGE: True,
+    CONF_REPORT_COSTS: True,
+    CONF_REPORT_SESSIONS: True,
+    CONF_REPORT_ALERTS: True,
 }
 
 DEFAULT_NAME = "Waterbewaking"

@@ -33,127 +33,24 @@
             "name": "Bronnen",
             "data": {
               "flow_entity": "Stromingssensor (optioneel)",
-              "hot_water_entity": "Warmwater-tapsensor (optioneel)"
+              "hot_water_entity": "Warmwater-tapsensor (optioneel)",
+              "gas_meter_entity": "Gasmeter (optioneel, voor douchekosten)"
             }
           },
           "meldingen": {
             "name": "Meldingen",
             "data": {
               "notify_action": "Meldingsactie",
-              "notify_target": "Meldingsdoel",
-              "notify_night_leak": "Melden bij nachtelijke lekkage",
-              "notify_abnormal": "Melden bij afwijkend verbruik",
-              "notify_toilet": "Melden bij lekkend toilet",
-              "notify_health": "Melden als de meter onbereikbaar is"
+              "notify_target": "Meldingsdoel"
             },
             "data_description": {
               "notify_target": "Bijv. een WhatsApp-groeps-id, of een notify-entiteit bij notify.send_message."
             }
           },
-          "verbruik": {
-            "name": "Dagverbruik",
-            "data": {
-              "alarm_percentage": "Alarmdrempel boven gemiddelde",
-              "alarm_days": "Dagen boven drempel voor alarm",
-              "reference_days": "Dagen in voortschrijdend gemiddelde",
-              "check_time": "Tijd dagelijkse controle",
-              "threshold_mode": "Drempel gebaseerd op",
-              "weekday_weeks": "Weken voor weekdaggemiddelde"
-            },
-            "data_description": {
-              "threshold_mode": "Voortschrijdend: de laatste N dagen. Weekdag: dezelfde weekdag in de laatste N weken (zaterdag tegen zaterdagen)."
-            }
-          },
-          "lekkage": {
-            "name": "Lekdetectie",
-            "data": {
-              "night_start": "Start nachtbewaking",
-              "night_end": "Einde nachtbewaking",
-              "flow_window": "Water telt als lopend gedurende",
-              "leak_duration": "Onafgebroken stroming voor lek",
-              "health_grace": "Meter onbereikbaar voor alarm"
-            },
-            "data_description": {
-              "flow_window": "Tijd na de laatste stijging van de meterstand dat water nog als lopend telt. Bij 1 L per puls en een update per minuut ziet 15 min lekken vanaf ~0,07 L/min."
-            }
-          },
-          "tapbeurten": {
-            "name": "Tapbeurten",
-            "data": {
-              "gap_tolerance": "Pauze binnen één tapbeurt",
-              "min_session_volume": "Minimale tapbeurt"
-            },
-            "data_description": {
-              "gap_tolerance": "Moet langer zijn dan het update-interval van je meter."
-            }
-          },
-          "toilet": {
-            "name": "Lekkend toilet",
-            "data": {
-              "toilet_enabled": "Lekkend toilet detecteren",
-              "toilet_only_night": "Alleen tijdens nachtbewaking",
-              "toilet_min_volume": "Minimale bijvulling",
-              "toilet_max_volume": "Maximale bijvulling",
-              "toilet_tolerance": "Marge voor 'gelijk'",
-              "toilet_repeat": "Aantal gelijke bijvullingen voor alarm",
-              "toilet_window": "Binnen",
-              "toilet_clear": "Wissen na geen bijvullingen gedurende"
-            },
-            "data_description": {
-              "toilet_only_night": "Aanbevolen bij meters met 1 L resolutie: overdag lijkt handen wassen hetzelfde."
-            }
-          },
-          "kosten": {
-            "name": "Kosten",
-            "data": {
-              "price_mode": "Waterprijs",
-              "water_price": "Vaste waterprijs per m³ (incl. belastingen)",
-              "water_price_entity": "Waterprijs-sensor (per m³)",
-              "water_fixed_yearly": "Vastrecht per jaar"
-            },
-            "data_description": {
-              "price_mode": "Vast: vul hieronder de prijs per m³ in. Sensor: gebruik een sensor met de actuele prijs per m³ (per liter wordt omgerekend).",
-              "water_fixed_yearly": "Vastrecht van je waterbedrijf per jaar. Wordt naar rato (een dagdeel per dag) opgeteld bij de kosten van vandaag, deze maand en dit jaar. 0 = geen."
-            }
-          },
-          "douche": {
-            "name": "Douchekosten",
-            "data": {
-              "shower_min_volume": "Douchebeurt: minimaal",
-              "shower_min_duration": "Douchebeurt: minimaal",
-              "shower_min_hot": "Douchebeurt: warm water minimaal",
-              "gas_mode": "Gasverbruik per douchebeurt",
-              "cold_temp": "Temperatuur koud water",
-              "shower_temp": "Douchetemperatuur",
-              "boiler_efficiency": "Rendement ketel",
-              "gas_meter_entity": "Gasmeter (voor methode 'gasmeter')",
-              "gas_meter_delay": "Gasmeter uitlezen na de douchebeurt",
-              "gas_price_mode": "Gasprijs",
-              "gas_price": "Vaste gasprijs per m³ (incl. belastingen)",
-              "gas_price_entity": "Gasprijs-sensor (per m³)"
-            },
-            "data_description": {
-              "shower_min_hot": "Een tapbeurt telt als douchebeurt als de warmwater-sensor minstens dit deel van de tijd aan stond en het minimum aan liters en duur gehaald is. Vereist de warmwater-sensor (Bronnen).",
-              "gas_mode": "Berekend: liters × warm aandeel × (douche- min koudwatertemperatuur) ÷ rendement ketel. Gasmeter: het verschil op de meter van de start van de douchebeurt tot de wachttijd erna; verwarming die tegelijk brandt telt mee.",
-              "gas_meter_delay": "Gasmeters werken traag bij (vaak elke 5 minuten): zo lang wachten met uitlezen."
-            }
-          },
-          "hoofdkraan": {
-            "name": "Hoofdkraan",
-            "data": {
-              "valve_entity": "Hoofdkraan (optioneel)",
-              "valve_on_leak": "Hoofdkraan dicht bij nachtelijk lek",
-              "valve_on_toilet": "Hoofdkraan dicht bij lekkend toilet"
-            }
-          },
           "afwezigheid": {
             "name": "Afwezigheid & vakantie",
             "data": {
-              "presence_entity": "Aanwezigheid (persoon, groep, zone…)",
-              "away_leak_duration": "Stroming bij afwezigheid voor alarm",
-              "notify_away": "Melden bij stroming tijdens afwezigheid",
-              "valve_on_away": "Hoofdkraan dicht bij stroming tijdens afwezigheid",
-              "vacation_report": "Dagelijks vakantiebericht"
+              "presence_entity": "Aanwezigheid (persoon, groep, zone…)"
             },
             "data_description": {
               "presence_entity": "Afwezig = niet home/on (zone: 0 personen). De vakantieschakelaar telt altijd als afwezig."
@@ -162,8 +59,7 @@
           "uitsluiten": {
             "name": "Bekend verbruik",
             "data": {
-              "exclude_entities": "Entiteiten die water gebruiken (sproeiers, jacuzzi…)",
-              "exclude_grace": "Nog uitsluiten na stoppen"
+              "exclude_entities": "Entiteiten die water gebruiken (sproeiers, jacuzzi…)"
             },
             "data_description": {
               "exclude_entities": "Zolang een van deze aan/open is of sproeit, telt stroming niet mee voor lek- en toiletdetectie en wordt apart geteld."
@@ -173,12 +69,27 @@
             "name": "Vorst",
             "data": {
               "outdoor_temp_entity": "Buitentemperatuur-sensor",
-              "frost_temp": "Vorst onder",
-              "outdoor_tap_entity": "Buitenkraan / tuinklep (optioneel)",
-              "notify_frost": "Melden bij vorst"
+              "outdoor_tap_entity": "Buitenkraan / tuinklep (optioneel)"
+            }
+          },
+          "prijzen": {
+            "name": "Prijs-sensoren",
+            "data": {
+              "water_price_entity": "Waterprijs-sensor (per m³)",
+              "gas_price_entity": "Gasprijs-sensor (per m³)"
+            },
+            "data_description": {
+              "water_price_entity": "Alleen gebruikt als de bron van de waterprijs op 'Prijs-sensor' staat. Een prijs per liter wordt omgerekend."
+            }
+          },
+          "hoofdkraan": {
+            "name": "Hoofdkraan",
+            "data": {
+              "valve_entity": "Hoofdkraan (optioneel)"
             }
           }
-        }
+        },
+        "description": "Alle getallen, tijden en aan/uit-instellingen zijn entiteiten van het apparaat Waterbewaking (categorie Configuratie), zodat je ze op een dashboard kunt aanpassen."
       }
     },
     "error": {
@@ -298,6 +209,9 @@
       },
       "refresh_statistics": {
         "name": "Statistiek verversen"
+      },
+      "send_report": {
+        "name": "Weekrapport nu sturen"
       }
     },
     "switch": {
@@ -306,26 +220,229 @@
       },
       "vacation": {
         "name": "Vakantiemodus"
-      }
-    }
-  },
-  "selector": {
-    "threshold_mode": {
-      "options": {
-        "rolling": "Voortschrijdend gemiddelde",
-        "weekday": "Dezelfde weekdag"
+      },
+      "notify_night_leak": {
+        "name": "Melden: lek 's nachts"
+      },
+      "notify_abnormal": {
+        "name": "Melden: afwijkend verbruik"
+      },
+      "notify_toilet": {
+        "name": "Melden: lekkend toilet"
+      },
+      "notify_health": {
+        "name": "Melden: meter onbereikbaar"
+      },
+      "notify_away": {
+        "name": "Melden: stroming bij afwezigheid"
+      },
+      "notify_frost": {
+        "name": "Melden: vorst"
+      },
+      "vacation_report": {
+        "name": "Dagelijks vakantiebericht"
+      },
+      "toilet_enabled": {
+        "name": "Lekkend toilet detecteren"
+      },
+      "toilet_only_night": {
+        "name": "Toiletlek: alleen 's nachts"
+      },
+      "valve_on_leak": {
+        "name": "Hoofdkraan dicht bij lek 's nachts"
+      },
+      "valve_on_toilet": {
+        "name": "Hoofdkraan dicht bij lekkend toilet"
+      },
+      "valve_on_away": {
+        "name": "Hoofdkraan dicht bij stroming tijdens afwezigheid"
+      },
+      "report_enabled": {
+        "name": "Weekrapport"
+      },
+      "report_usage": {
+        "name": "Weekrapport: verbruik"
+      },
+      "report_costs": {
+        "name": "Weekrapport: kosten"
+      },
+      "report_sessions": {
+        "name": "Weekrapport: tapbeurten"
+      },
+      "report_alerts": {
+        "name": "Weekrapport: meldingen"
       }
     },
-    "price_mode": {
-      "options": {
-        "fixed": "Vaste prijs",
-        "sensor": "Prijs-sensor"
+    "number": {
+      "alarm_percentage": {
+        "name": "Alarmdrempel boven gemiddelde"
+      },
+      "alarm_days": {
+        "name": "Dagen boven drempel voor alarm"
+      },
+      "reference_days": {
+        "name": "Dagen in voortschrijdend gemiddelde"
+      },
+      "weekday_weeks": {
+        "name": "Weken voor weekdaggemiddelde"
+      },
+      "flow_window": {
+        "name": "Water telt als lopend gedurende"
+      },
+      "leak_duration": {
+        "name": "Onafgebroken stroming voor lek"
+      },
+      "health_grace": {
+        "name": "Meter onbereikbaar voor alarm"
+      },
+      "away_leak_duration": {
+        "name": "Stroming bij afwezigheid voor alarm"
+      },
+      "exclude_grace": {
+        "name": "Bekend verbruik: nog uitsluiten na stoppen"
+      },
+      "frost_temp": {
+        "name": "Vorst onder"
+      },
+      "gap_tolerance": {
+        "name": "Pauze binnen één tapbeurt"
+      },
+      "min_session_volume": {
+        "name": "Minimale tapbeurt"
+      },
+      "toilet_min_volume": {
+        "name": "Toiletlek: minimale bijvulling"
+      },
+      "toilet_max_volume": {
+        "name": "Toiletlek: maximale bijvulling"
+      },
+      "toilet_tolerance": {
+        "name": "Toiletlek: marge voor gelijk"
+      },
+      "toilet_repeat": {
+        "name": "Toiletlek: aantal gelijke bijvullingen"
+      },
+      "toilet_window": {
+        "name": "Toiletlek: binnen"
+      },
+      "toilet_clear": {
+        "name": "Toiletlek: wissen na"
+      },
+      "water_price": {
+        "name": "Waterprijs (vast)"
+      },
+      "water_fixed_yearly": {
+        "name": "Vastrecht per jaar"
+      },
+      "gas_price": {
+        "name": "Gasprijs (vast)"
+      },
+      "shower_min_volume": {
+        "name": "Douche: minimaal volume"
+      },
+      "shower_min_duration": {
+        "name": "Douche: minimale duur"
+      },
+      "shower_min_hot": {
+        "name": "Douche: minimaal warm water"
+      },
+      "cold_temp": {
+        "name": "Temperatuur koud water"
+      },
+      "shower_temp": {
+        "name": "Douchetemperatuur"
+      },
+      "boiler_efficiency": {
+        "name": "Rendement ketel"
+      },
+      "gas_meter_delay": {
+        "name": "Gasmeter uitlezen na douche"
+      },
+      "flush_min_volume": {
+        "name": "Toiletspoeling: minimaal"
+      },
+      "flush_max_volume": {
+        "name": "Toiletspoeling: maximaal"
+      },
+      "flush_max_duration": {
+        "name": "Toiletspoeling: maximale duur"
+      },
+      "washer_power": {
+        "name": "Wasmachine aan boven"
+      },
+      "dishwasher_power": {
+        "name": "Vaatwasser aan boven"
+      },
+      "appliance_grace": {
+        "name": "Pauze apparaat toegestaan"
       }
     },
-    "gas_mode": {
-      "options": {
-        "calculated": "Berekend",
-        "meter": "Gasmeter"
+    "select": {
+      "threshold_mode": {
+        "name": "Drempel gebaseerd op",
+        "state": {
+          "rolling": "Voortschrijdend gemiddelde",
+          "weekday": "Zelfde weekdag"
+        }
+      },
+      "price_mode": {
+        "name": "Bron waterprijs",
+        "state": {
+          "fixed": "Vaste prijs",
+          "sensor": "Prijs-sensor"
+        }
+      },
+      "gas_price_mode": {
+        "name": "Bron gasprijs",
+        "state": {
+          "fixed": "Vaste prijs",
+          "sensor": "Prijs-sensor"
+        }
+      },
+      "gas_mode": {
+        "name": "Gasverbruik per douchebeurt",
+        "state": {
+          "calculated": "Berekend",
+          "meter": "Gasmeter"
+        }
+      },
+      "washer_entity": {
+        "name": "Vermogenssensor wasmachine",
+        "state": {
+          "none": "Geen"
+        }
+      },
+      "dishwasher_entity": {
+        "name": "Vermogenssensor vaatwasser",
+        "state": {
+          "none": "Geen"
+        }
+      },
+      "report_weekday": {
+        "name": "Weekrapport: dag",
+        "state": {
+          "mon": "Maandag",
+          "tue": "Dinsdag",
+          "wed": "Woensdag",
+          "thu": "Donderdag",
+          "fri": "Vrijdag",
+          "sat": "Zaterdag",
+          "sun": "Zondag"
+        }
+      }
+    },
+    "time": {
+      "check_time": {
+        "name": "Tijd dagelijkse controle"
+      },
+      "night_start": {
+        "name": "Start nachtbewaking"
+      },
+      "night_end": {
+        "name": "Einde nachtbewaking"
+      },
+      "report_time": {
+        "name": "Weekrapport: tijd"
       }
     }
   }

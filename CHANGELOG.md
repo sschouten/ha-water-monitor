@@ -5,7 +5,10 @@
 - New: **water costs** today, this month and this year (`sensor.waterbewaking_cost_today`, `_cost_month`, `_cost_year`). Choose a fixed price per m³ or a price sensor; the yearly fixed charge is added pro rata. `sensor.waterbewaking_water_price` shows the current price.
 - New: **costs per shower**, water + gas (`sensor.waterbewaking_last_shower_cost`). A shower is a hot water session above a minimum volume, duration and hot share. Gas is calculated from litres and temperatures, or read from a gas meter; gas price fixed or from a sensor.
 - New event: `waterbewaking_shower`.
-- New option sections: *Costs* and *Shower costs*.
+- New: **settings as entities.** All numbers, times, switches and choices are now configuration entities (`number.`, `time.`, `switch.`, `select.waterbewaking_*`) that you can change on a dashboard, without a reload. The options window keeps only the sources. Settings from earlier versions are migrated automatically.
+- New: **tap session recognition**: shower, toilet, washing machine, dishwasher, known usage or other tap (`type` on every session, `by_type` on `sensor.waterbewaking_sessions_today`). Washing machine and dishwasher via the power sensor of their smart plug.
+- New: **weekly report** via the notification action: usage vs. the week before, costs, sessions per type and alerts. Day, time and parts configurable (default Monday 09:00). `button.waterbewaking_send_report` sends it now; event `waterbewaking_report`.
+- New: README sections for the Energy dashboard and InfluxDB/Grafana.
 
 ## 1.3.0 – Smarter detection
 

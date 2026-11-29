@@ -1,4 +1,4 @@
-"""Leak test switch for Waterbewaking."""
+"""Switches for Waterbewaking."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import WaterMonitorConfigEntry
 from .entity import WaterMonitorEntity
+from .setting_entity import WaterSettingEntity
+from .settings import SETTINGS
 
 VACATION = SwitchEntityDescription(
     key="vacation",
@@ -34,6 +36,7 @@ async def async_setup_entry(
         [
             LeakTestSwitch(entry.runtime_data, LEAK_TEST, "switch"),
             VacationSwitch(entry.runtime_data, VACATION, "switch"),
+            *(SettingSwitch(entry.runtime_data, s, "switch") for s in SETTINGS if s.kind == "switch"),
         ]
     )
 
@@ -64,3 +67,17 @@ class VacationSwitch(WaterMonitorEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.monitor.async_set_vacation(False)
+
+
+class SettingSwitch(WaterSettingEntity, SwitchEntity):
+    """An on/off setting (notifications, valve actions, report parts)."""
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.value)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.async_set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.async_set(False)

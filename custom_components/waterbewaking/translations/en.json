@@ -33,127 +33,24 @@
             "name": "Sources",
             "data": {
               "flow_entity": "Flow sensor (optional)",
-              "hot_water_entity": "Hot water tap sensor (optional)"
+              "hot_water_entity": "Hot water tap sensor (optional)",
+              "gas_meter_entity": "Gas meter (optional, for shower costs)"
             }
           },
           "meldingen": {
             "name": "Notifications",
             "data": {
               "notify_action": "Notification action",
-              "notify_target": "Notification target",
-              "notify_night_leak": "Notify on night leak",
-              "notify_abnormal": "Notify on abnormal usage",
-              "notify_toilet": "Notify on toilet leak",
-              "notify_health": "Notify when meter is unavailable"
+              "notify_target": "Notification target"
             },
             "data_description": {
               "notify_target": "E.g. a WhatsApp group id, or a notify entity when the action is notify.send_message."
             }
           },
-          "verbruik": {
-            "name": "Daily usage",
-            "data": {
-              "alarm_percentage": "Alarm threshold above average",
-              "alarm_days": "Days above threshold before alarm",
-              "reference_days": "Days in rolling average",
-              "check_time": "Daily check time",
-              "threshold_mode": "Threshold based on",
-              "weekday_weeks": "Weeks for weekday average"
-            },
-            "data_description": {
-              "threshold_mode": "Rolling: the last N days. Weekday: the same weekday in the last N weeks (Saturday compared with Saturdays)."
-            }
-          },
-          "lekkage": {
-            "name": "Leak detection",
-            "data": {
-              "night_start": "Night watch start",
-              "night_end": "Night watch end",
-              "flow_window": "Water counts as running for",
-              "leak_duration": "Continuous flow before leak",
-              "health_grace": "Meter unavailable before alarm"
-            },
-            "data_description": {
-              "flow_window": "Time after the last meter increase that water still counts as running. For a 1 L/pulse meter that updates once a minute, 15 min detects leaks from ~0.07 L/min."
-            }
-          },
-          "tapbeurten": {
-            "name": "Sessions",
-            "data": {
-              "gap_tolerance": "Gap tolerance within a session",
-              "min_session_volume": "Minimum session volume"
-            },
-            "data_description": {
-              "gap_tolerance": "Must be longer than the update interval of your meter."
-            }
-          },
-          "toilet": {
-            "name": "Leaking toilet",
-            "data": {
-              "toilet_enabled": "Detect leaking toilet",
-              "toilet_only_night": "Only during night watch",
-              "toilet_min_volume": "Minimum refill",
-              "toilet_max_volume": "Maximum refill",
-              "toilet_tolerance": "Similarity tolerance",
-              "toilet_repeat": "Similar refills to trigger",
-              "toilet_window": "Within",
-              "toilet_clear": "Clear after no refills for"
-            },
-            "data_description": {
-              "toilet_only_night": "Recommended for meters with 1 L resolution: during the day hand washing looks the same."
-            }
-          },
-          "kosten": {
-            "name": "Costs",
-            "data": {
-              "price_mode": "Water price",
-              "water_price": "Fixed water price per m³ (incl. taxes)",
-              "water_price_entity": "Water price sensor (per m³)",
-              "water_fixed_yearly": "Fixed charge per year"
-            },
-            "data_description": {
-              "price_mode": "Fixed: enter the price per m³ below. Sensor: use a sensor that holds the current price per m³ (per litre is converted).",
-              "water_fixed_yearly": "Standing charge of your water company per year. Added pro rata (a daily share for each day) to the costs of today, this month and this year. 0 = none."
-            }
-          },
-          "douche": {
-            "name": "Shower costs",
-            "data": {
-              "shower_min_volume": "Shower: at least",
-              "shower_min_duration": "Shower: at least",
-              "shower_min_hot": "Shower: hot water at least",
-              "gas_mode": "Gas use per shower",
-              "cold_temp": "Cold water temperature",
-              "shower_temp": "Shower temperature",
-              "boiler_efficiency": "Boiler efficiency",
-              "gas_meter_entity": "Gas meter (for method 'gas meter')",
-              "gas_meter_delay": "Read gas meter after the shower",
-              "gas_price_mode": "Gas price",
-              "gas_price": "Fixed gas price per m³ (incl. taxes)",
-              "gas_price_entity": "Gas price sensor (per m³)"
-            },
-            "data_description": {
-              "shower_min_hot": "A tap session counts as a shower when the hot water sensor was on for at least this share of the time and the volume and duration minimums are met. Needs the hot water sensor (Sources).",
-              "gas_mode": "Calculated: litres × hot share × (shower − cold temperature) ÷ boiler efficiency. Gas meter: the meter difference from the start of the shower until the read delay after it; central heating running at the same time is counted too.",
-              "gas_meter_delay": "Gas meters update slowly (often every 5 minutes): wait this long before reading."
-            }
-          },
-          "hoofdkraan": {
-            "name": "Shut-off valve",
-            "data": {
-              "valve_entity": "Main shut-off valve (optional)",
-              "valve_on_leak": "Close valve on night leak",
-              "valve_on_toilet": "Close valve on toilet leak"
-            }
-          },
           "afwezigheid": {
             "name": "Away & vacation",
             "data": {
-              "presence_entity": "Presence entity (person, group, zone…)",
-              "away_leak_duration": "Flow while away before alarm",
-              "notify_away": "Notify on flow while away",
-              "valve_on_away": "Close valve on flow while away",
-              "vacation_report": "Daily all-clear in vacation mode"
+              "presence_entity": "Presence entity (person, group, zone…)"
             },
             "data_description": {
               "presence_entity": "Away = not home/on (zone: 0 persons). The vacation switch always counts as away."
@@ -162,8 +59,7 @@
           "uitsluiten": {
             "name": "Known usage",
             "data": {
-              "exclude_entities": "Entities that use water (irrigation, hot tub…)",
-              "exclude_grace": "Keep excluding after they stop"
+              "exclude_entities": "Entities that use water (irrigation, hot tub…)"
             },
             "data_description": {
               "exclude_entities": "While one of these is on/open/watering, flow does not count for leak or toilet detection and is counted separately."
@@ -173,12 +69,27 @@
             "name": "Frost",
             "data": {
               "outdoor_temp_entity": "Outdoor temperature sensor",
-              "frost_temp": "Frost below",
-              "outdoor_tap_entity": "Outdoor tap / garden valve (optional)",
-              "notify_frost": "Notify on frost"
+              "outdoor_tap_entity": "Outdoor tap / garden valve (optional)"
+            }
+          },
+          "prijzen": {
+            "name": "Price sensors",
+            "data": {
+              "water_price_entity": "Water price sensor (per m³)",
+              "gas_price_entity": "Gas price sensor (per m³)"
+            },
+            "data_description": {
+              "water_price_entity": "Only used when the water price source is set to 'Price sensor'. A price per litre is converted."
+            }
+          },
+          "hoofdkraan": {
+            "name": "Shut-off valve",
+            "data": {
+              "valve_entity": "Main shut-off valve (optional)"
             }
           }
-        }
+        },
+        "description": "All numbers, times and on/off settings are entities of the Waterbewaking device (category Configuration), so you can change them on a dashboard."
       }
     },
     "error": {
@@ -298,6 +209,9 @@
       },
       "refresh_statistics": {
         "name": "Refresh statistics"
+      },
+      "send_report": {
+        "name": "Send weekly report now"
       }
     },
     "switch": {
@@ -306,26 +220,229 @@
       },
       "vacation": {
         "name": "Vacation mode"
-      }
-    }
-  },
-  "selector": {
-    "threshold_mode": {
-      "options": {
-        "rolling": "Rolling average",
-        "weekday": "Same weekday"
+      },
+      "notify_night_leak": {
+        "name": "Notify: night leak"
+      },
+      "notify_abnormal": {
+        "name": "Notify: abnormal usage"
+      },
+      "notify_toilet": {
+        "name": "Notify: toilet leak"
+      },
+      "notify_health": {
+        "name": "Notify: meter unavailable"
+      },
+      "notify_away": {
+        "name": "Notify: flow while away"
+      },
+      "notify_frost": {
+        "name": "Notify: frost"
+      },
+      "vacation_report": {
+        "name": "Daily all-clear in vacation mode"
+      },
+      "toilet_enabled": {
+        "name": "Detect leaking toilet"
+      },
+      "toilet_only_night": {
+        "name": "Toilet leak: only at night"
+      },
+      "valve_on_leak": {
+        "name": "Close valve on night leak"
+      },
+      "valve_on_toilet": {
+        "name": "Close valve on toilet leak"
+      },
+      "valve_on_away": {
+        "name": "Close valve on flow while away"
+      },
+      "report_enabled": {
+        "name": "Weekly report"
+      },
+      "report_usage": {
+        "name": "Weekly report: usage"
+      },
+      "report_costs": {
+        "name": "Weekly report: costs"
+      },
+      "report_sessions": {
+        "name": "Weekly report: tap sessions"
+      },
+      "report_alerts": {
+        "name": "Weekly report: alerts"
       }
     },
-    "price_mode": {
-      "options": {
-        "fixed": "Fixed price",
-        "sensor": "Price sensor"
+    "number": {
+      "alarm_percentage": {
+        "name": "Alarm threshold above average"
+      },
+      "alarm_days": {
+        "name": "Days above threshold before alarm"
+      },
+      "reference_days": {
+        "name": "Days in rolling average"
+      },
+      "weekday_weeks": {
+        "name": "Weeks for weekday average"
+      },
+      "flow_window": {
+        "name": "Water counts as running for"
+      },
+      "leak_duration": {
+        "name": "Continuous flow before leak"
+      },
+      "health_grace": {
+        "name": "Meter unavailable before alarm"
+      },
+      "away_leak_duration": {
+        "name": "Flow while away before alarm"
+      },
+      "exclude_grace": {
+        "name": "Known usage: keep excluding after stop"
+      },
+      "frost_temp": {
+        "name": "Frost below"
+      },
+      "gap_tolerance": {
+        "name": "Gap tolerance within a session"
+      },
+      "min_session_volume": {
+        "name": "Minimum session volume"
+      },
+      "toilet_min_volume": {
+        "name": "Toilet leak: minimum refill"
+      },
+      "toilet_max_volume": {
+        "name": "Toilet leak: maximum refill"
+      },
+      "toilet_tolerance": {
+        "name": "Toilet leak: similarity tolerance"
+      },
+      "toilet_repeat": {
+        "name": "Toilet leak: similar refills"
+      },
+      "toilet_window": {
+        "name": "Toilet leak: within"
+      },
+      "toilet_clear": {
+        "name": "Toilet leak: clear after"
+      },
+      "water_price": {
+        "name": "Water price (fixed)"
+      },
+      "water_fixed_yearly": {
+        "name": "Fixed charge per year"
+      },
+      "gas_price": {
+        "name": "Gas price (fixed)"
+      },
+      "shower_min_volume": {
+        "name": "Shower: minimum volume"
+      },
+      "shower_min_duration": {
+        "name": "Shower: minimum duration"
+      },
+      "shower_min_hot": {
+        "name": "Shower: minimum hot water"
+      },
+      "cold_temp": {
+        "name": "Cold water temperature"
+      },
+      "shower_temp": {
+        "name": "Shower temperature"
+      },
+      "boiler_efficiency": {
+        "name": "Boiler efficiency"
+      },
+      "gas_meter_delay": {
+        "name": "Read gas meter after shower"
+      },
+      "flush_min_volume": {
+        "name": "Toilet flush: minimum"
+      },
+      "flush_max_volume": {
+        "name": "Toilet flush: maximum"
+      },
+      "flush_max_duration": {
+        "name": "Toilet flush: maximum duration"
+      },
+      "washer_power": {
+        "name": "Washing machine running above"
+      },
+      "dishwasher_power": {
+        "name": "Dishwasher running above"
+      },
+      "appliance_grace": {
+        "name": "Appliance pause tolerance"
       }
     },
-    "gas_mode": {
-      "options": {
-        "calculated": "Calculated",
-        "meter": "Gas meter"
+    "select": {
+      "threshold_mode": {
+        "name": "Threshold based on",
+        "state": {
+          "rolling": "Rolling average",
+          "weekday": "Same weekday"
+        }
+      },
+      "price_mode": {
+        "name": "Water price source",
+        "state": {
+          "fixed": "Fixed price",
+          "sensor": "Price sensor"
+        }
+      },
+      "gas_price_mode": {
+        "name": "Gas price source",
+        "state": {
+          "fixed": "Fixed price",
+          "sensor": "Price sensor"
+        }
+      },
+      "gas_mode": {
+        "name": "Gas use per shower",
+        "state": {
+          "calculated": "Calculated",
+          "meter": "Gas meter"
+        }
+      },
+      "washer_entity": {
+        "name": "Washing machine power sensor",
+        "state": {
+          "none": "None"
+        }
+      },
+      "dishwasher_entity": {
+        "name": "Dishwasher power sensor",
+        "state": {
+          "none": "None"
+        }
+      },
+      "report_weekday": {
+        "name": "Weekly report day",
+        "state": {
+          "mon": "Monday",
+          "tue": "Tuesday",
+          "wed": "Wednesday",
+          "thu": "Thursday",
+          "fri": "Friday",
+          "sat": "Saturday",
+          "sun": "Sunday"
+        }
+      }
+    },
+    "time": {
+      "check_time": {
+        "name": "Daily check time"
+      },
+      "night_start": {
+        "name": "Night watch start"
+      },
+      "night_end": {
+        "name": "Night watch end"
+      },
+      "report_time": {
+        "name": "Weekly report time"
       }
     }
   }

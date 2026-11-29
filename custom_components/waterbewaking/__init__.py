@@ -8,7 +8,15 @@ from homeassistant.core import HomeAssistant
 
 from .monitor import WaterMonitor
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SWITCH]
+PLATFORMS = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SWITCH,
+    Platform.NUMBER,
+    Platform.TIME,
+    Platform.SELECT,
+]
 
 type WaterMonitorConfigEntry = ConfigEntry[WaterMonitor]
 

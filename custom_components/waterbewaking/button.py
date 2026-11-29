@@ -39,6 +39,11 @@ BUTTONS: tuple[WaterButtonDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         press_fn=lambda m: m.async_daily_check(evaluate=False),
     ),
+    WaterButtonDescription(
+        key="send_report",
+        translation_key="send_report",
+        press_fn=lambda m: m.async_send_report(),
+    ),
 )
 
 

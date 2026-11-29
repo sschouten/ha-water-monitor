@@ -26,6 +26,8 @@ Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke wat
 - **Vorstwaarschuwing:** bij vorst, met een dringende melding als de buitenkraan open staat.
 - **Waterkosten:** kosten vandaag, deze maand en dit jaar, met een vaste prijs per m³ of een prijs-sensor, plus het vastrecht per jaar naar rato.
 - **Kosten per douchebeurt:** water plus gas. Het gas wordt berekend uit liters en temperaturen, of uitgelezen van je gasmeter. Gasprijs vast of via een sensor.
+- **Herkenning van tapbeurten:** elke tapbeurt krijgt een soort: douche, toilet, wasmachine, vaatwasser, bekend verbruik of kraan/overig. Wasmachine en vaatwasser worden herkend aan de vermogenssensor van hun slimme stekker, te kiezen uit een lijst met alle vermogenssensoren.
+- **Weekrapport** via je meldingsactie: verbruik t.o.v. de week ervoor, kosten, tapbeurten per soort en meldingen. Dag, tijd en elk onderdeel stel je in op de Config-tab (standaard maandag 09:00).
 - **Hoofdkraan (optioneel):** de kraan automatisch dichtzetten bij een nachtelijk lek en/of een lekkend toilet. Ondersteunt `valve`, `switch` en `input_boolean`.
 - **Meldingen via elke actie,** bijvoorbeeld `whatsapp.send_message`, `notify.mobile_app_x` of `notify.send_message`, plus events voor eigen automations.
 - **Dashboard** in de map `dashboards/`.
@@ -42,7 +44,9 @@ Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke wat
 
 4. Kies de meterstand-sensor (device class `water`, in m³ of L). De stromingssensor, de warmwatersensor en de meldingsactie zijn optioneel.
 
-Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen Bronnen, Meldingen, Dagverbruik, Afwezigheid & vakantie, Bekend verbruik, Vorst, Lekdetectie, Tapbeurten, Lekkend toilet en Hoofdkraan.
+Onder **Configureren** staan alleen de bronnen: stroming-, warmwater- en gasmeter-sensor, meldingsactie, aanwezigheid, entiteiten voor bekend verbruik, buitentemperatuur en buitenkraan, prijs-sensoren en de hoofdkraan.
+
+Alle andere instellingen (getallen, tijden, aan/uit-schakelaars en keuzes) zijn **configuratie-entiteiten** van het apparaat Waterbewaking: `number.waterbewaking_*`, `time.waterbewaking_*`, `switch.waterbewaking_*` en `select.waterbewaking_*`. Je past ze aan op de apparaatpagina of op een dashboard (het meegeleverde dashboard heeft een Config-tab). Wijzigingen werken direct, zonder herladen. Instellingen uit de opties van een eerdere versie worden automatisch overgenomen.
 
 ### Voorbeelden van meldingen
 
@@ -70,7 +74,7 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
 | `sensor.waterbewaking_current_session` | Liters van de lopende tapbeurt |
 | `sensor.waterbewaking_last_session` | Liters van de laatste tapbeurt; attribuut `recent` (10 tapbeurten) |
 | `sensor.waterbewaking_last_session_duration` / `_flow` / `_hot_water` | Duur, gemiddelde stroming en % warm water |
-| `sensor.waterbewaking_sessions_today` | Aantal tapbeurten vandaag |
+| `sensor.waterbewaking_sessions_today` | Aantal tapbeurten vandaag; attribuut `by_type` met aantal en liters per soort |
 | `sensor.waterbewaking_continuous_flow` / `_last_flow` | Minuten onafgebroken stroming en tijdstip van de laatste stroming |
 | `binary_sensor.waterbewaking_water_running` | Water loopt |
 | `binary_sensor.waterbewaking_leak` | Lekkage (onafgebroken stroming) |
@@ -86,6 +90,8 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
 | `sensor.waterbewaking_water_price` | Actuele waterprijs per m³ (bruikbaar in het Energie-dashboard) |
 | `sensor.waterbewaking_last_shower_cost` | Kosten van de laatste douchebeurt, water + gas (attributen `water_cost`, `gas_cost`, `gas_m3`, `recent`). Vereist de warmwater-sensor |
 | `switch.waterbewaking_vacation` | Vakantiemodus |
+| `button.waterbewaking_send_report` | Weekrapport nu sturen |
+| `number.` / `time.` / `switch.` / `select.waterbewaking_<instelling>` | Instellingen (categorie Configuratie), bijv. `select.waterbewaking_washer_entity`, `time.waterbewaking_report_time` |
 | `switch.waterbewaking_leak_test` | Lektest (5 minuten) |
 | `button.waterbewaking_test_notification` / `_reset_alarm` / `_refresh_statistics` | Bediening |
 
@@ -103,7 +109,33 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
   - `frost`
   - `frost_tap_open`
 - `waterbewaking_session` na elke tapbeurt, met `volume`, `duration`, `avg_flow` en `hot_water_pct`.
+- `waterbewaking_report` met de `message` van het weekrapport.
+- Elke tapbeurt in `waterbewaking_session` en `recent` heeft een `type`: `shower`, `toilet`, `washer`, `dishwasher`, `known` of `tap`.
 - `waterbewaking_shower` na elke douchebeurt, met `volume`, `gas_m3`, `water_cost`, `gas_cost` en `cost`.
+
+## Energie-dashboard
+
+- **Waterverbruik:** voeg `sensor.waterbewaking_meter_reading` toe onder *Instellingen › Dashboards › Energie › Waterverbruik* (device class `water`, state class `total_increasing`). Je eigen meter-sensor kan ook.
+- **Waterprijs:** kies *Gebruik een entiteit met de actuele prijs* en selecteer `sensor.waterbewaking_water_price` (per m³). Die volgt de vaste prijs of je prijs-sensor. Het Energie-dashboard telt het vastrecht niet mee; `sensor.waterbewaking_cost_*` wel.
+
+## InfluxDB / Grafana
+
+Alle sensoren zijn gewone Home Assistant-entiteiten, dus de InfluxDB-integratie neemt ze mee. Voorbeeld om alleen de nuttige te bewaren:
+
+```yaml
+influxdb:
+  include:
+    entity_globs:
+      - sensor.waterbewaking_usage_*
+      - sensor.waterbewaking_cost_*
+      - sensor.waterbewaking_meter_reading
+      - sensor.waterbewaking_flow
+      - sensor.waterbewaking_last_session*
+      - sensor.waterbewaking_last_shower_cost
+      - binary_sensor.waterbewaking_*
+```
+
+Wil je één regel per tapbeurt? Sla het event `waterbewaking_session` op met een eigen automation.
 
 ## Dashboard
 
@@ -129,6 +161,8 @@ De grafieken gebruiken de statistiek van `sensor.waterbewaking_meter_reading`, d
 - **Lekkend toilet:** tapbeurten van 0,5–3 L die binnen 1 L van elkaar liggen. Bij 4 stuks binnen 60 minuten gaat het alarm aan. Na 2 uur zonder zulke bijvullingen wist het weer. Is er die nacht al een lekmelding verstuurd, dan volgt geen tweede melding.
 - **Kosten:** elke stijging van de meter wordt geprijsd tegen de prijs van dat moment, dus een wisselende (dynamische) prijs klopt ook. Verbruik terwijl Home Assistant uit stond, krijgt de eerste prijs daarna. Het vastrecht telt per begonnen dag een dagdeel mee (jaarbedrag ÷ dagen in het jaar).
 - **Douchebeurt:** een tapbeurt waarbij de warmwater-sensor minstens 50% van de tijd aan stond, met minstens 15 L en 2 minuten (instelbaar). Berekend gas: liters × warm aandeel × (40 − 10 °C) × 4,186 kJ ÷ (35,17 MJ/m³ × 90% rendement); temperaturen en rendement zijn instelbaar. Bij de methode gasmeter wordt de meter 5 minuten na de douchebeurt uitgelezen; verwarming die tegelijk brandt, telt dan mee.
+- **Herkenning:** eerst bekend verbruik, dan wasmachine / vaatwasser (vermogen boven 5 W tijdens de tapbeurt, korte pauzes tot 5 min toegestaan), dan douche, dan toiletspoeling (3–9 L, hooguit 120 s, minder dan 10% warm water). De rest is *kraan/overig*. Alle grenzen zijn instellingen.
+- **Weekrapport:** over de laatste 7 volledige dagen. De kosten komen uit de bewaarde dagtotalen, dus het eerste rapport na installatie kan over minder dagen gaan.
 - **Dagwaarden:** komen uit de recorder-statistiek (`change` per dag). Er zijn geen helpers nodig.
 
 ## Disclaimer
