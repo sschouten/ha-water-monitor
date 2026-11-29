@@ -1,0 +1,33 @@
+name: Release
+
+# Maakt automatisch een tag + release zodra het versienummer in manifest.json
+# op main verandert. De releasetekst komt uit de CHANGELOG-sectie van die versie.
+on:
+  push:
+    branches: [main]
+    paths: [custom_components/waterbewaking/manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versie lezen
+        id: v
+        run: echo "version=$(jq -r .version custom_components/waterbewaking/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: Release maken als die nog niet bestaat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION bestaat al"
+            exit 0
+          fi
+          awk -v v="$VERSION" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Release $VERSION" > notes.md
+          gh release create "$VERSION" --title "$VERSION" --notes-file notes.md --target "$GITHUB_SHA"
