@@ -103,6 +103,41 @@
               "toilet_only_night": "Aanbevolen bij meters met 1 L resolutie: overdag lijkt handen wassen hetzelfde."
             }
           },
+          "kosten": {
+            "name": "Kosten",
+            "data": {
+              "price_mode": "Waterprijs",
+              "water_price": "Vaste waterprijs per m³ (incl. belastingen)",
+              "water_price_entity": "Waterprijs-sensor (per m³)",
+              "water_fixed_yearly": "Vastrecht per jaar"
+            },
+            "data_description": {
+              "price_mode": "Vast: vul hieronder de prijs per m³ in. Sensor: gebruik een sensor met de actuele prijs per m³ (per liter wordt omgerekend).",
+              "water_fixed_yearly": "Vastrecht van je waterbedrijf per jaar. Wordt naar rato (een dagdeel per dag) opgeteld bij de kosten van vandaag, deze maand en dit jaar. 0 = geen."
+            }
+          },
+          "douche": {
+            "name": "Douchekosten",
+            "data": {
+              "shower_min_volume": "Douchebeurt: minimaal",
+              "shower_min_duration": "Douchebeurt: minimaal",
+              "shower_min_hot": "Douchebeurt: warm water minimaal",
+              "gas_mode": "Gasverbruik per douchebeurt",
+              "cold_temp": "Temperatuur koud water",
+              "shower_temp": "Douchetemperatuur",
+              "boiler_efficiency": "Rendement ketel",
+              "gas_meter_entity": "Gasmeter (voor methode 'gasmeter')",
+              "gas_meter_delay": "Gasmeter uitlezen na de douchebeurt",
+              "gas_price_mode": "Gasprijs",
+              "gas_price": "Vaste gasprijs per m³ (incl. belastingen)",
+              "gas_price_entity": "Gasprijs-sensor (per m³)"
+            },
+            "data_description": {
+              "shower_min_hot": "Een tapbeurt telt als douchebeurt als de warmwater-sensor minstens dit deel van de tijd aan stond en het minimum aan liters en duur gehaald is. Vereist de warmwater-sensor (Bronnen).",
+              "gas_mode": "Berekend: liters × warm aandeel × (douche- min koudwatertemperatuur) ÷ rendement ketel. Gasmeter: het verschil op de meter van de start van de douchebeurt tot de wachttijd erna; verwarming die tegelijk brandt telt mee.",
+              "gas_meter_delay": "Gasmeters werken traag bij (vaak elke 5 minuten): zo lang wachten met uitlezen."
+            }
+          },
           "hoofdkraan": {
             "name": "Hoofdkraan",
             "data": {
@@ -208,6 +243,21 @@
       },
       "excluded_today": {
         "name": "Bekend verbruik vandaag"
+      },
+      "cost_today": {
+        "name": "Kosten vandaag"
+      },
+      "cost_month": {
+        "name": "Kosten deze maand"
+      },
+      "cost_year": {
+        "name": "Kosten dit jaar"
+      },
+      "water_price": {
+        "name": "Waterprijs"
+      },
+      "last_shower_cost": {
+        "name": "Kosten laatste douchebeurt"
       }
     },
     "binary_sensor": {
@@ -264,6 +314,18 @@
       "options": {
         "rolling": "Voortschrijdend gemiddelde",
         "weekday": "Dezelfde weekdag"
+      }
+    },
+    "price_mode": {
+      "options": {
+        "fixed": "Vaste prijs",
+        "sensor": "Prijs-sensor"
+      }
+    },
+    "gas_mode": {
+      "options": {
+        "calculated": "Berekend",
+        "meter": "Gasmeter"
       }
     }
   }

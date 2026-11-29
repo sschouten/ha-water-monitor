@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 – Insight and costs (in progress)
+
+- New: **water costs** today, this month and this year (`sensor.waterbewaking_cost_today`, `_cost_month`, `_cost_year`). Choose a fixed price per m³ or a price sensor; the yearly fixed charge is added pro rata. `sensor.waterbewaking_water_price` shows the current price.
+- New: **costs per shower**, water + gas (`sensor.waterbewaking_last_shower_cost`). A shower is a hot water session above a minimum volume, duration and hot share. Gas is calculated from litres and temperatures, or read from a gas meter; gas price fixed or from a sensor.
+- New event: `waterbewaking_shower`.
+- New option sections: *Costs* and *Shower costs*.
+
 ## 1.3.0 – Smarter detection
 
 - New: **away mode**. Pick a presence entity (person, group, zone, …). While nobody is home, 5 minutes of flow already raises an alarm (any time of day). The valve can close automatically.

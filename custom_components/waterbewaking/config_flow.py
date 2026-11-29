@@ -15,6 +15,26 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_BOILER_EFFICIENCY,
+    CONF_COLD_TEMP,
+    CONF_GAS_METER_DELAY,
+    CONF_GAS_METER_ENTITY,
+    CONF_GAS_MODE,
+    CONF_GAS_PRICE,
+    CONF_GAS_PRICE_ENTITY,
+    CONF_GAS_PRICE_MODE,
+    CONF_PRICE_MODE,
+    CONF_SHOWER_MIN_DURATION,
+    CONF_SHOWER_MIN_HOT,
+    CONF_SHOWER_MIN_VOLUME,
+    CONF_SHOWER_TEMP,
+    CONF_WATER_FIXED_YEARLY,
+    CONF_WATER_PRICE,
+    CONF_WATER_PRICE_ENTITY,
+    GAS_CALCULATED,
+    GAS_METER,
+    PRICE_FIXED,
+    PRICE_SENSOR,
     CONF_AWAY_LEAK_DURATION,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXCLUDE_GRACE,
@@ -73,11 +93,14 @@ OPTIONAL_ENTITIES = (
     CONF_PRESENCE_ENTITY,
     CONF_OUTDOOR_TEMP_ENTITY,
     CONF_OUTDOOR_TAP_ENTITY,
+    CONF_WATER_PRICE_ENTITY,
+    CONF_GAS_METER_ENTITY,
+    CONF_GAS_PRICE_ENTITY,
 )
 TEXT_KEYS = (CONF_NOTIFY_ACTION, CONF_NOTIFY_TARGET)
 
 
-def _box(min_value: float, max_value: float, step: float = 1, unit: str | None = None):
+def _box(min_value: float, max_value: float, step: float | str = 1, unit: str | None = None):
     config = selector.NumberSelectorConfig(
         min=min_value, max=max_value, step=step, mode=selector.NumberSelectorMode.BOX
     )
@@ -116,6 +139,52 @@ def _notify(defaults: dict[str, Any]) -> dict:
     action_key, action_sel = _text(CONF_NOTIFY_ACTION, defaults)
     target_key, target_sel = _text(CONF_NOTIFY_TARGET, defaults)
     return {action_key: action_sel, target_key: target_sel}
+
+
+def _select(options: list[str], translation_key: str) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=options,
+            translation_key=translation_key,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _costs(d: dict[str, Any]) -> dict:
+    price_key, price_sel = _optional_entity(
+        CONF_WATER_PRICE_ENTITY, d, selector.EntitySelectorConfig(domain=["sensor", "input_number"])
+    )
+    return {
+        _req(CONF_PRICE_MODE, d): _select([PRICE_FIXED, PRICE_SENSOR], "price_mode"),
+        _req(CONF_WATER_PRICE, d): _box(0, 50, "any", "€/m³"),
+        price_key: price_sel,
+        _req(CONF_WATER_FIXED_YEARLY, d): _box(0, 5000, 0.01, "€"),
+    }
+
+
+def _shower(d: dict[str, Any]) -> dict:
+    gas_key, gas_sel = _optional_entity(
+        CONF_GAS_METER_ENTITY, d,
+        selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.GAS),
+    )
+    gas_price_key, gas_price_sel = _optional_entity(
+        CONF_GAS_PRICE_ENTITY, d, selector.EntitySelectorConfig(domain=["sensor", "input_number"])
+    )
+    return {
+        _req(CONF_SHOWER_MIN_VOLUME, d): _box(0, 500, 1, "L"),
+        _req(CONF_SHOWER_MIN_DURATION, d): _box(0, 60, 0.5, "min"),
+        _req(CONF_SHOWER_MIN_HOT, d): _box(0, 100, 1, "%"),
+        _req(CONF_GAS_MODE, d): _select([GAS_CALCULATED, GAS_METER], "gas_mode"),
+        _req(CONF_COLD_TEMP, d): _box(0, 30, 0.5, "°C"),
+        _req(CONF_SHOWER_TEMP, d): _box(20, 60, 0.5, "°C"),
+        _req(CONF_BOILER_EFFICIENCY, d): _box(50, 110, 1, "%"),
+        gas_key: gas_sel,
+        _req(CONF_GAS_METER_DELAY, d): _box(0, 60, 1, "min"),
+        _req(CONF_GAS_PRICE_MODE, d): _select([PRICE_FIXED, PRICE_SENSOR], "price_mode"),
+        _req(CONF_GAS_PRICE, d): _box(0, 50, "any", "€/m³"),
+        gas_price_key: gas_price_sel,
+    }
 
 
 def _options_schema(d: dict[str, Any]) -> vol.Schema:
@@ -242,6 +311,8 @@ def _options_schema(d: dict[str, Any]) -> vol.Schema:
                 ),
                 {"collapsed": True},
             ),
+            vol.Required("kosten"): section(vol.Schema(_costs(d)), {"collapsed": True}),
+            vol.Required("douche"): section(vol.Schema(_shower(d)), {"collapsed": True}),
             vol.Required("hoofdkraan"): section(
                 vol.Schema(
                     {

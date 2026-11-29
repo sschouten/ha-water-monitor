@@ -74,6 +74,34 @@ CONF_VALVE_ENTITY = "valve_entity"
 CONF_VALVE_ON_LEAK = "valve_on_leak"
 CONF_VALVE_ON_TOILET = "valve_on_toilet"
 
+# Costs (water)
+CONF_PRICE_MODE = "price_mode"
+CONF_WATER_PRICE = "water_price"
+CONF_WATER_PRICE_ENTITY = "water_price_entity"
+CONF_WATER_FIXED_YEARLY = "water_fixed_yearly"
+PRICE_FIXED = "fixed"
+PRICE_SENSOR = "sensor"
+
+# Shower costs
+CONF_SHOWER_MIN_VOLUME = "shower_min_volume"
+CONF_SHOWER_MIN_DURATION = "shower_min_duration"
+CONF_SHOWER_MIN_HOT = "shower_min_hot"
+CONF_GAS_MODE = "gas_mode"
+GAS_CALCULATED = "calculated"
+GAS_METER = "meter"
+CONF_COLD_TEMP = "cold_temp"
+CONF_SHOWER_TEMP = "shower_temp"
+CONF_BOILER_EFFICIENCY = "boiler_efficiency"
+CONF_GAS_METER_ENTITY = "gas_meter_entity"
+CONF_GAS_METER_DELAY = "gas_meter_delay"
+CONF_GAS_PRICE_MODE = "gas_price_mode"
+CONF_GAS_PRICE = "gas_price"
+CONF_GAS_PRICE_ENTITY = "gas_price_entity"
+
+# Physics for the calculated gas use of a shower
+WATER_HEAT_KJ_PER_L_K = 4.186
+GAS_MJ_PER_M3 = 35.17  # Dutch natural gas, gross calorific value (bovenwaarde)
+
 DEFAULTS: dict[str, object] = {
     CONF_NOTIFY_ACTION: "",
     CONF_NOTIFY_TARGET: "",
@@ -116,6 +144,22 @@ DEFAULTS: dict[str, object] = {
     CONF_VALVE_ENTITY: "",
     CONF_VALVE_ON_LEAK: False,
     CONF_VALVE_ON_TOILET: False,
+    CONF_PRICE_MODE: PRICE_FIXED,
+    CONF_WATER_PRICE: 0.0,
+    CONF_WATER_PRICE_ENTITY: "",
+    CONF_WATER_FIXED_YEARLY: 0.0,
+    CONF_SHOWER_MIN_VOLUME: 15.0,
+    CONF_SHOWER_MIN_DURATION: 2.0,
+    CONF_SHOWER_MIN_HOT: 50,
+    CONF_GAS_MODE: GAS_CALCULATED,
+    CONF_COLD_TEMP: 10.0,
+    CONF_SHOWER_TEMP: 40.0,
+    CONF_BOILER_EFFICIENCY: 90,
+    CONF_GAS_METER_ENTITY: "",
+    CONF_GAS_METER_DELAY: 5,
+    CONF_GAS_PRICE_MODE: PRICE_FIXED,
+    CONF_GAS_PRICE: 0.0,
+    CONF_GAS_PRICE_ENTITY: "",
 }
 
 DEFAULT_NAME = "Waterbewaking"

@@ -217,6 +217,8 @@ async def test_options_flow_sections(recorder_mock, hass: HomeAssistant) -> None
                 "uitsluiten": {"exclude_entities": ["valve.gras"], "exclude_grace": 5},
                 "vorst": {"frost_temp": 0, "notify_frost": True},
                 "verbruik": {"alarm_percentage": 30, "alarm_days": 3, "threshold_mode": "weekday", "reference_days": 7, "weekday_weeks": 4, "check_time": "00:05:00"},
+                "kosten": {"price_mode": "fixed", "water_price": 1.85, "water_fixed_yearly": 60},
+                "douche": {"shower_min_volume": 15, "shower_min_duration": 2, "shower_min_hot": 50, "gas_mode": "calculated", "cold_temp": 10, "shower_temp": 40, "boiler_efficiency": 90, "gas_meter_delay": 5, "gas_price_mode": "fixed", "gas_price": 1.2},
             },
         )
         await hass.async_block_till_done()
@@ -227,6 +229,9 @@ async def test_options_flow_sections(recorder_mock, hass: HomeAssistant) -> None
     assert entry.runtime_data.night_start.hour == 23
     assert entry.options["exclude_entities"] == ["valve.gras"]
     assert entry.options["outdoor_temp_entity"] == ""
+    assert entry.options["water_price"] == 1.85
+    assert entry.options["water_price_entity"] == ""
+    assert hass.states.get("sensor.waterbewaking_cost_today") is not None
     # Hot water sensor removed -> entity no longer created after reload
     assert entry.runtime_data.hot_water_entity is None
 

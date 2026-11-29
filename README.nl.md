@@ -24,6 +24,8 @@ Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke wat
 - **Bekend verbruik:** sproeiers, het bijvullen van de jacuzzi en dergelijke geven geen lekalarm en worden apart geteld.
 - **Weekdagpatroon:** de drempel kan zaterdag vergelijken met eerdere zaterdagen, in plaats van met de laatste 7 dagen.
 - **Vorstwaarschuwing:** bij vorst, met een dringende melding als de buitenkraan open staat.
+- **Waterkosten:** kosten vandaag, deze maand en dit jaar, met een vaste prijs per m³ of een prijs-sensor, plus het vastrecht per jaar naar rato.
+- **Kosten per douchebeurt:** water plus gas. Het gas wordt berekend uit liters en temperaturen, of uitgelezen van je gasmeter. Gasprijs vast of via een sensor.
 - **Hoofdkraan (optioneel):** de kraan automatisch dichtzetten bij een nachtelijk lek en/of een lekkend toilet. Ondersteunt `valve`, `switch` en `input_boolean`.
 - **Meldingen via elke actie,** bijvoorbeeld `whatsapp.send_message`, `notify.mobile_app_x` of `notify.send_message`, plus events voor eigen automations.
 - **Dashboard** in de map `dashboards/`.
@@ -80,6 +82,9 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
 | `binary_sensor.waterbewaking_excluded_usage` | Bekend verbruik actief (sproeiers, jacuzzi, …) |
 | `sensor.waterbewaking_excluded_today` | Liters bekend verbruik vandaag |
 | `binary_sensor.waterbewaking_frost` | Vorst (buitentemperatuur) |
+| `sensor.waterbewaking_cost_today` / `_month` / `_year` | Waterkosten incl. vastrecht naar rato (attributen `usage_cost`, `fixed_cost`, `price`). Alleen als er een prijs is ingesteld |
+| `sensor.waterbewaking_water_price` | Actuele waterprijs per m³ (bruikbaar in het Energie-dashboard) |
+| `sensor.waterbewaking_last_shower_cost` | Kosten van de laatste douchebeurt, water + gas (attributen `water_cost`, `gas_cost`, `gas_m3`, `recent`). Vereist de warmwater-sensor |
 | `switch.waterbewaking_vacation` | Vakantiemodus |
 | `switch.waterbewaking_leak_test` | Lektest (5 minuten) |
 | `button.waterbewaking_test_notification` / `_reset_alarm` / `_refresh_statistics` | Bediening |
@@ -98,6 +103,7 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
   - `frost`
   - `frost_tap_open`
 - `waterbewaking_session` na elke tapbeurt, met `volume`, `duration`, `avg_flow` en `hot_water_pct`.
+- `waterbewaking_shower` na elke douchebeurt, met `volume`, `gas_m3`, `water_cost`, `gas_cost` en `cost`.
 
 ## Dashboard
 
@@ -121,6 +127,8 @@ De grafieken gebruiken de statistiek van `sensor.waterbewaking_meter_reading`, d
 - **Stroming:** het water "loopt" zolang de meterstand in de laatste *n* minuten (standaard 15) is gestegen. Daardoor worden ook kleine lekken op pulsmeters gezien, vanaf ongeveer 0,07 L/min bij 1 L per puls.
 - **Tapbeurten:** een tapbeurt begint bij stroming en eindigt na een pauze van 150 s (instelbaar). Met een stromingssensor telt alleen de tijd met stroming mee voor de duur.
 - **Lekkend toilet:** tapbeurten van 0,5–3 L die binnen 1 L van elkaar liggen. Bij 4 stuks binnen 60 minuten gaat het alarm aan. Na 2 uur zonder zulke bijvullingen wist het weer. Is er die nacht al een lekmelding verstuurd, dan volgt geen tweede melding.
+- **Kosten:** elke stijging van de meter wordt geprijsd tegen de prijs van dat moment, dus een wisselende (dynamische) prijs klopt ook. Verbruik terwijl Home Assistant uit stond, krijgt de eerste prijs daarna. Het vastrecht telt per begonnen dag een dagdeel mee (jaarbedrag ÷ dagen in het jaar).
+- **Douchebeurt:** een tapbeurt waarbij de warmwater-sensor minstens 50% van de tijd aan stond, met minstens 15 L en 2 minuten (instelbaar). Berekend gas: liters × warm aandeel × (40 − 10 °C) × 4,186 kJ ÷ (35,17 MJ/m³ × 90% rendement); temperaturen en rendement zijn instelbaar. Bij de methode gasmeter wordt de meter 5 minuten na de douchebeurt uitgelezen; verwarming die tegelijk brandt, telt dan mee.
 - **Dagwaarden:** komen uit de recorder-statistiek (`change` per dag). Er zijn geen helpers nodig.
 
 ## Disclaimer

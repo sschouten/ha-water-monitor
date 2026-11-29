@@ -24,6 +24,8 @@ Water usage, tap sessions and leak detection for Home Assistant. It works with a
 - **Known usage:** irrigation, a hot tub refill and the like do not trigger leak alarms, and are counted separately.
 - **Weekday pattern:** the threshold can compare Saturday with previous Saturdays, instead of using the last 7 days.
 - **Frost warning:** when it freezes outside, with an urgent alert if the outdoor tap is open.
+- **Water costs:** costs today, this month and this year, from a fixed price per m³ or a price sensor, plus the yearly fixed charge pro rata.
+- **Costs per shower:** water plus gas, with the gas either calculated from litres and temperatures or read from your gas meter. Gas price fixed or from a sensor.
 - **Main shut-off valve (optional):** can close automatically on a night leak and/or a leaking toilet. Supports `valve`, `switch` and `input_boolean`.
 - **Notifications through any action,** such as `whatsapp.send_message`, `notify.mobile_app_x` or `notify.send_message`, plus events for your own automations.
 - **Ready-made dashboard** that uses only `waterbewaking_*` entities.
@@ -83,6 +85,9 @@ Notification texts are in Dutch. If you want your own wording or language, leave
 | `binary_sensor.waterbewaking_excluded_usage` | Known usage running (irrigation, hot tub, …) |
 | `sensor.waterbewaking_excluded_today` | Litres of known usage today |
 | `binary_sensor.waterbewaking_frost` | Frost (outdoor temperature) |
+| `sensor.waterbewaking_cost_today` / `_month` / `_year` | Water costs incl. the pro rata fixed charge (attributes `usage_cost`, `fixed_cost`, `price`). Only with a price configured |
+| `sensor.waterbewaking_water_price` | Current water price per m³ (usable in the Energy dashboard) |
+| `sensor.waterbewaking_last_shower_cost` | Costs of the last shower, water + gas (attributes `water_cost`, `gas_cost`, `gas_m3`, `recent`). Needs the hot water sensor |
 | `switch.waterbewaking_vacation` | Vacation mode |
 | `switch.waterbewaking_leak_test` | Leak test (5 minutes) |
 | `button.waterbewaking_test_notification` / `_reset_alarm` / `_refresh_statistics` | Controls |
@@ -101,6 +106,7 @@ Notification texts are in Dutch. If you want your own wording or language, leave
   - `frost`
   - `frost_tap_open`
 - `waterbewaking_session` after every session, with `volume`, `duration`, `avg_flow` and `hot_water_pct`.
+- `waterbewaking_shower` after every shower, with `volume`, `gas_m3`, `water_cost`, `gas_cost` and `cost`.
 
 Example: close a valve and flash a light on a toilet leak.
 
@@ -136,6 +142,8 @@ The charts use the statistics of `sensor.waterbewaking_meter_reading`, which sta
 - **Flow rate without a flow sensor:** estimated from the size of each meter step and the time between steps.
 - **Sessions:** a session starts when flow starts and ends after a 150 s pause (configurable). With a flow sensor, only time with actual flow counts towards the duration.
 - **Leaking toilet:** looks for sessions of 0.5–3 L that are within 1 L of each other. When it sees 4 of them within 60 minutes it raises the alarm. The alarm clears after 2 hours without such refills.
+- **Costs:** each increase of the meter is priced at the price of that moment, so a changing (dynamic) price is handled. Usage while Home Assistant was down is priced at the first price seen afterwards. The fixed charge adds one daily share (yearly ÷ days in the year) for each started day.
+- **Shower:** a session with the hot water sensor on for at least 50% of the time, at least 15 L and at least 2 minutes (configurable). Calculated gas: litres × hot share × (40 − 10 °C) × 4.186 kJ ÷ (35.17 MJ/m³ × 90% efficiency); temperatures and efficiency are configurable. With the gas meter method, the meter is read 5 minutes after the shower; central heating burning at the same time is counted as well.
 - **Daily values:** come from the recorder statistics (`change` per day), so no helpers are needed.
 
 ## Disclaimer

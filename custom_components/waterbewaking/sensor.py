@@ -16,16 +16,19 @@ from homeassistant.components.sensor import (
 from homeassistant.const import PERCENTAGE, UnitOfTime, UnitOfVolume, UnitOfVolumeFlowRate
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import WaterMonitorConfigEntry
 from .entity import WaterMonitorEntity
-from .monitor import WaterMonitor
+from .monitor import WaterMonitor, period_start
 
 
 @dataclass(frozen=True, kw_only=True)
 class WaterSensorDescription(SensorEntityDescription):
     value_fn: Callable[[WaterMonitor], Any]
     attrs_fn: Callable[[WaterMonitor], dict[str, Any]] | None = None
+    unit_fn: Callable[[WaterMonitor], str] | None = None
+    last_reset_fn: Callable[[WaterMonitor], datetime | None] | None = None
 
 
 def _usage(period: str, key: str) -> WaterSensorDescription:
@@ -175,6 +178,53 @@ SENSORS: tuple[WaterSensorDescription, ...] = (
     ),
 )
 
+def _cost(period: str, key: str) -> WaterSensorDescription:
+    return WaterSensorDescription(
+        key=key,
+        translation_key=key,
+        device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=2,
+        unit_fn=lambda m: m.currency,
+        value_fn=lambda m: m.cost(period),
+        last_reset_fn=lambda m: period_start(period, dt_util.utcnow()),
+        attrs_fn=lambda m: {
+            "usage_cost": m.usage_cost(period),
+            "fixed_cost": m.fixed_cost(period),
+            "price": m.water_price,
+        },
+    )
+
+
+COST_SENSORS: tuple[WaterSensorDescription, ...] = (
+    _cost("day", "cost_today"),
+    _cost("month", "cost_month"),
+    _cost("year", "cost_year"),
+    WaterSensorDescription(
+        key="water_price",
+        translation_key="water_price",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=4,
+        unit_fn=lambda m: f"{m.currency}/m³",
+        value_fn=lambda m: m.water_price,
+        attrs_fn=lambda m: {"fixed_yearly": m.fixed_yearly, "source": m.water_price_source},
+    ),
+)
+
+SHOWER_SENSOR = WaterSensorDescription(
+    key="last_shower_cost",
+    translation_key="last_shower_cost",
+    device_class=SensorDeviceClass.MONETARY,
+    suggested_display_precision=2,
+    unit_fn=lambda m: m.currency,
+    value_fn=lambda m: m.last_shower.get("cost") if m.last_shower else None,
+    attrs_fn=lambda m: {
+        **(m.last_shower or {}),
+        "gas_price": m.gas_price,
+        "recent": m.showers[-10:][::-1],
+    },
+)
+
 HOT_WATER_SENSOR = WaterSensorDescription(
     key="last_session_hot_water",
     translation_key="last_session_hot_water",
@@ -193,6 +243,10 @@ async def async_setup_entry(
     entities = [WaterSensor(monitor, d) for d in SENSORS]
     if monitor.hot_water_entity:
         entities.append(WaterSensor(monitor, HOT_WATER_SENSOR))
+    if monitor.costs_enabled:
+        entities.extend(WaterSensor(monitor, d) for d in COST_SENSORS)
+    if monitor.hot_water_entity and (monitor.costs_enabled or monitor.gas_enabled):
+        entities.append(WaterSensor(monitor, SHOWER_SENSOR))
     async_add_entities(entities)
 
 
@@ -201,10 +255,18 @@ class WaterSensor(WaterMonitorEntity, SensorEntity):
 
     def __init__(self, monitor: WaterMonitor, description: WaterSensorDescription) -> None:
         super().__init__(monitor, description, "sensor")
+        if description.unit_fn is not None:
+            self._attr_native_unit_of_measurement = description.unit_fn(monitor)
 
     @property
     def native_value(self) -> float | int | datetime | None:
         return self.entity_description.value_fn(self.monitor)
+
+    @property
+    def last_reset(self) -> datetime | None:
+        if self.entity_description.last_reset_fn is None:
+            return None
+        return self.entity_description.last_reset_fn(self.monitor)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

@@ -103,6 +103,41 @@
               "toilet_only_night": "Recommended for meters with 1 L resolution: during the day hand washing looks the same."
             }
           },
+          "kosten": {
+            "name": "Costs",
+            "data": {
+              "price_mode": "Water price",
+              "water_price": "Fixed water price per m³ (incl. taxes)",
+              "water_price_entity": "Water price sensor (per m³)",
+              "water_fixed_yearly": "Fixed charge per year"
+            },
+            "data_description": {
+              "price_mode": "Fixed: enter the price per m³ below. Sensor: use a sensor that holds the current price per m³ (per litre is converted).",
+              "water_fixed_yearly": "Standing charge of your water company per year. Added pro rata (a daily share for each day) to the costs of today, this month and this year. 0 = none."
+            }
+          },
+          "douche": {
+            "name": "Shower costs",
+            "data": {
+              "shower_min_volume": "Shower: at least",
+              "shower_min_duration": "Shower: at least",
+              "shower_min_hot": "Shower: hot water at least",
+              "gas_mode": "Gas use per shower",
+              "cold_temp": "Cold water temperature",
+              "shower_temp": "Shower temperature",
+              "boiler_efficiency": "Boiler efficiency",
+              "gas_meter_entity": "Gas meter (for method 'gas meter')",
+              "gas_meter_delay": "Read gas meter after the shower",
+              "gas_price_mode": "Gas price",
+              "gas_price": "Fixed gas price per m³ (incl. taxes)",
+              "gas_price_entity": "Gas price sensor (per m³)"
+            },
+            "data_description": {
+              "shower_min_hot": "A tap session counts as a shower when the hot water sensor was on for at least this share of the time and the volume and duration minimums are met. Needs the hot water sensor (Sources).",
+              "gas_mode": "Calculated: litres × hot share × (shower − cold temperature) ÷ boiler efficiency. Gas meter: the meter difference from the start of the shower until the read delay after it; central heating running at the same time is counted too.",
+              "gas_meter_delay": "Gas meters update slowly (often every 5 minutes): wait this long before reading."
+            }
+          },
           "hoofdkraan": {
             "name": "Shut-off valve",
             "data": {
@@ -208,6 +243,21 @@
       },
       "excluded_today": {
         "name": "Known usage today"
+      },
+      "cost_today": {
+        "name": "Costs today"
+      },
+      "cost_month": {
+        "name": "Costs this month"
+      },
+      "cost_year": {
+        "name": "Costs this year"
+      },
+      "water_price": {
+        "name": "Water price"
+      },
+      "last_shower_cost": {
+        "name": "Last shower costs"
       }
     },
     "binary_sensor": {
@@ -264,6 +314,18 @@
       "options": {
         "rolling": "Rolling average",
         "weekday": "Same weekday"
+      }
+    },
+    "price_mode": {
+      "options": {
+        "fixed": "Fixed price",
+        "sensor": "Price sensor"
+      }
+    },
+    "gas_mode": {
+      "options": {
+        "calculated": "Calculated",
+        "meter": "Gas meter"
       }
     }
   }
