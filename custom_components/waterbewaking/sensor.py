@@ -158,6 +158,16 @@ SENSORS: tuple[WaterSensorDescription, ...] = (
         attrs_fn=lambda m: {"volume_l": round(sum(s["volume"] for s in m.sessions_today()), 1)},
     ),
     WaterSensorDescription(
+        key="excluded_today",
+        translation_key="excluded_today",
+        device_class=SensorDeviceClass.WATER,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        value_fn=lambda m: m.excluded_today(),
+        attrs_fn=lambda m: {"entities": m.exclude_entities, "active": m.excluded_entities_active()},
+    ),
+    WaterSensorDescription(
         key="last_flow",
         translation_key="last_flow",
         device_class=SensorDeviceClass.TIMESTAMP,

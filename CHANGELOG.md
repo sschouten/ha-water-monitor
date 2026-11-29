@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 – Smarter detection
+
+- New: **away mode**. Pick a presence entity (person, group, zone, …). While nobody is home, 5 minutes of flow already raises an alarm (any time of day). The valve can close automatically.
+- New: **vacation mode** switch. It counts as away and sends a daily all-clear message.
+- New: **known usage** exclusions. Water used while irrigation, a hot tub refill or similar is running does not trigger leak or toilet alarms, and is counted separately (`sensor.waterbewaking_excluded_today`).
+- New: **weekday pattern**. The alarm threshold can be based on the same weekday over the last N weeks instead of the last N days.
+- New: **frost warning** from an outdoor temperature sensor, with an urgent alert when the outdoor tap or garden valve is open during frost.
+- New entities: `binary_sensor.waterbewaking_away`, `_excluded_usage`, `_frost`, `switch.waterbewaking_vacation`, `sensor.waterbewaking_excluded_today`.
+- Events: `away_leak`, `vacation_report`, `frost`, `frost_tap_open`.
+
 ## 1.2.1
 
 - HACS validation now runs without exceptions (topics and brand complete), ready for the HACS default store.

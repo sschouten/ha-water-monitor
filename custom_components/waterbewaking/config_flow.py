@@ -15,6 +15,21 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_AWAY_LEAK_DURATION,
+    CONF_EXCLUDE_ENTITIES,
+    CONF_EXCLUDE_GRACE,
+    CONF_FROST_TEMP,
+    CONF_NOTIFY_AWAY,
+    CONF_NOTIFY_FROST,
+    CONF_OUTDOOR_TAP_ENTITY,
+    CONF_OUTDOOR_TEMP_ENTITY,
+    CONF_PRESENCE_ENTITY,
+    CONF_THRESHOLD_MODE,
+    CONF_VACATION_REPORT,
+    CONF_VALVE_ON_AWAY,
+    CONF_WEEKDAY_WEEKS,
+    MODE_ROLLING,
+    MODE_WEEKDAY,
     CONF_ALARM_DAYS,
     CONF_ALARM_PERCENTAGE,
     CONF_CHECK_TIME,
@@ -51,7 +66,14 @@ from .const import (
     DOMAIN,
 )
 
-OPTIONAL_ENTITIES = (CONF_FLOW_ENTITY, CONF_HOT_WATER_ENTITY, CONF_VALVE_ENTITY)
+OPTIONAL_ENTITIES = (
+    CONF_FLOW_ENTITY,
+    CONF_HOT_WATER_ENTITY,
+    CONF_VALVE_ENTITY,
+    CONF_PRESENCE_ENTITY,
+    CONF_OUTDOOR_TEMP_ENTITY,
+    CONF_OUTDOOR_TAP_ENTITY,
+)
 TEXT_KEYS = (CONF_NOTIFY_ACTION, CONF_NOTIFY_TARGET)
 
 
@@ -97,6 +119,20 @@ def _notify(defaults: dict[str, Any]) -> dict:
 
 
 def _options_schema(d: dict[str, Any]) -> vol.Schema:
+    presence_key, presence_sel = _optional_entity(
+        CONF_PRESENCE_ENTITY, d,
+        selector.EntitySelectorConfig(
+            domain=["person", "group", "zone", "binary_sensor", "input_boolean", "device_tracker"]
+        ),
+    )
+    temp_key, temp_sel = _optional_entity(
+        CONF_OUTDOOR_TEMP_ENTITY, d,
+        selector.EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.TEMPERATURE),
+    )
+    tap_key, tap_sel = _optional_entity(
+        CONF_OUTDOOR_TAP_ENTITY, d,
+        selector.EntitySelectorConfig(domain=["valve", "switch", "binary_sensor", "input_boolean", "sensor"]),
+    )
     valve_key, valve_sel = _optional_entity(
         CONF_VALVE_ENTITY, d,
         selector.EntitySelectorConfig(domain=["valve", "switch", "input_boolean"]),
@@ -121,8 +157,51 @@ def _options_schema(d: dict[str, Any]) -> vol.Schema:
                     {
                         _req(CONF_ALARM_PERCENTAGE, d): _box(0, 500, 1, "%"),
                         _req(CONF_ALARM_DAYS, d): _box(1, 30),
+                        _req(CONF_THRESHOLD_MODE, d): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=[MODE_ROLLING, MODE_WEEKDAY],
+                                translation_key="threshold_mode",
+                                mode=selector.SelectSelectorMode.DROPDOWN,
+                            )
+                        ),
                         _req(CONF_REFERENCE_DAYS, d): _box(3, 30),
+                        _req(CONF_WEEKDAY_WEEKS, d): _box(2, 12),
                         _req(CONF_CHECK_TIME, d): selector.TimeSelector(),
+                    }
+                ),
+                {"collapsed": True},
+            ),
+            vol.Required("afwezigheid"): section(
+                vol.Schema(
+                    {
+                        presence_key: presence_sel,
+                        _req(CONF_AWAY_LEAK_DURATION, d): _box(1, 240, 1, "min"),
+                        _req(CONF_NOTIFY_AWAY, d): selector.BooleanSelector(),
+                        _req(CONF_VALVE_ON_AWAY, d): selector.BooleanSelector(),
+                        _req(CONF_VACATION_REPORT, d): selector.BooleanSelector(),
+                    }
+                ),
+                {"collapsed": True},
+            ),
+            vol.Required("uitsluiten"): section(
+                vol.Schema(
+                    {
+                        vol.Optional(
+                            CONF_EXCLUDE_ENTITIES,
+                            description={"suggested_value": d.get(CONF_EXCLUDE_ENTITIES) or []},
+                        ): selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)),
+                        _req(CONF_EXCLUDE_GRACE, d): _box(0, 120, 1, "min"),
+                    }
+                ),
+                {"collapsed": True},
+            ),
+            vol.Required("vorst"): section(
+                vol.Schema(
+                    {
+                        temp_key: temp_sel,
+                        _req(CONF_FROST_TEMP, d): _box(-20, 10, 0.5, "°C"),
+                        tap_key: tap_sel,
+                        _req(CONF_NOTIFY_FROST, d): selector.BooleanSelector(),
                     }
                 ),
                 {"collapsed": True},
@@ -186,6 +265,7 @@ def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
             flat[key] = value
     for key in (*OPTIONAL_ENTITIES, *TEXT_KEYS):
         flat.setdefault(key, "")
+    flat.setdefault(CONF_EXCLUDE_ENTITIES, [])
     return flat
 
 

@@ -56,7 +56,12 @@
               "alarm_percentage": "Alarm threshold above average",
               "alarm_days": "Days above threshold before alarm",
               "reference_days": "Days in rolling average",
-              "check_time": "Daily check time"
+              "check_time": "Daily check time",
+              "threshold_mode": "Threshold based on",
+              "weekday_weeks": "Weeks for weekday average"
+            },
+            "data_description": {
+              "threshold_mode": "Rolling: the last N days. Weekday: the same weekday in the last N weeks (Saturday compared with Saturdays)."
             }
           },
           "lekkage": {
@@ -104,6 +109,38 @@
               "valve_entity": "Main shut-off valve (optional)",
               "valve_on_leak": "Close valve on night leak",
               "valve_on_toilet": "Close valve on toilet leak"
+            }
+          },
+          "afwezigheid": {
+            "name": "Away & vacation",
+            "data": {
+              "presence_entity": "Presence entity (person, group, zone…)",
+              "away_leak_duration": "Flow while away before alarm",
+              "notify_away": "Notify on flow while away",
+              "valve_on_away": "Close valve on flow while away",
+              "vacation_report": "Daily all-clear in vacation mode"
+            },
+            "data_description": {
+              "presence_entity": "Away = not home/on (zone: 0 persons). The vacation switch always counts as away."
+            }
+          },
+          "uitsluiten": {
+            "name": "Known usage",
+            "data": {
+              "exclude_entities": "Entities that use water (irrigation, hot tub…)",
+              "exclude_grace": "Keep excluding after they stop"
+            },
+            "data_description": {
+              "exclude_entities": "While one of these is on/open/watering, flow does not count for leak or toilet detection and is counted separately."
+            }
+          },
+          "vorst": {
+            "name": "Frost",
+            "data": {
+              "outdoor_temp_entity": "Outdoor temperature sensor",
+              "frost_temp": "Frost below",
+              "outdoor_tap_entity": "Outdoor tap / garden valve (optional)",
+              "notify_frost": "Notify on frost"
             }
           }
         }
@@ -168,6 +205,9 @@
       },
       "flow": {
         "name": "Flow"
+      },
+      "excluded_today": {
+        "name": "Known usage today"
       }
     },
     "binary_sensor": {
@@ -188,6 +228,15 @@
       },
       "night_window": {
         "name": "Night watch"
+      },
+      "away": {
+        "name": "Away"
+      },
+      "excluded_usage": {
+        "name": "Known usage running"
+      },
+      "frost": {
+        "name": "Frost"
       }
     },
     "button": {
@@ -204,6 +253,17 @@
     "switch": {
       "leak_test": {
         "name": "Leak test"
+      },
+      "vacation": {
+        "name": "Vacation mode"
+      }
+    }
+  },
+  "selector": {
+    "threshold_mode": {
+      "options": {
+        "rolling": "Rolling average",
+        "weekday": "Same weekday"
       }
     }
   }

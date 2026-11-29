@@ -46,6 +46,29 @@ CONF_TOILET_CLEAR = "toilet_clear"
 # Health
 CONF_HEALTH_GRACE = "health_grace"
 
+# Away / vacation
+CONF_PRESENCE_ENTITY = "presence_entity"
+CONF_AWAY_LEAK_DURATION = "away_leak_duration"
+CONF_NOTIFY_AWAY = "notify_away"
+CONF_VALVE_ON_AWAY = "valve_on_away"
+CONF_VACATION_REPORT = "vacation_report"
+
+# Excluded (known) usage
+CONF_EXCLUDE_ENTITIES = "exclude_entities"
+CONF_EXCLUDE_GRACE = "exclude_grace"
+
+# Threshold mode
+CONF_THRESHOLD_MODE = "threshold_mode"
+CONF_WEEKDAY_WEEKS = "weekday_weeks"
+MODE_ROLLING = "rolling"
+MODE_WEEKDAY = "weekday"
+
+# Frost
+CONF_OUTDOOR_TEMP_ENTITY = "outdoor_temp_entity"
+CONF_FROST_TEMP = "frost_temp"
+CONF_OUTDOOR_TAP_ENTITY = "outdoor_tap_entity"
+CONF_NOTIFY_FROST = "notify_frost"
+
 # Shut-off valve
 CONF_VALVE_ENTITY = "valve_entity"
 CONF_VALVE_ON_LEAK = "valve_on_leak"
@@ -77,6 +100,19 @@ DEFAULTS: dict[str, object] = {
     CONF_TOILET_WINDOW: 60,
     CONF_TOILET_CLEAR: 120,
     CONF_HEALTH_GRACE: 10,
+    CONF_PRESENCE_ENTITY: "",
+    CONF_AWAY_LEAK_DURATION: 5,
+    CONF_NOTIFY_AWAY: True,
+    CONF_VALVE_ON_AWAY: False,
+    CONF_VACATION_REPORT: True,
+    CONF_EXCLUDE_ENTITIES: [],
+    CONF_EXCLUDE_GRACE: 5,
+    CONF_THRESHOLD_MODE: "rolling",
+    CONF_WEEKDAY_WEEKS: 4,
+    CONF_OUTDOOR_TEMP_ENTITY: "",
+    CONF_FROST_TEMP: 0.0,
+    CONF_OUTDOOR_TAP_ENTITY: "",
+    CONF_NOTIFY_FROST: True,
     CONF_VALVE_ENTITY: "",
     CONF_VALVE_ON_LEAK: False,
     CONF_VALVE_ON_TOILET: False,
@@ -88,3 +124,4 @@ STORAGE_VERSION = 1
 TICK_SECONDS = 15
 TEST_DURATION_MINUTES = 5
 MAX_SESSIONS_KEPT = 100
+INACTIVE_STATES = {"off", "closed", "closing", "idle", "standby", "unavailable", "unknown", "", "0", "false", "none", "not_home"}

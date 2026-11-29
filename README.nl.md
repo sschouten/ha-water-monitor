@@ -20,6 +20,10 @@ Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke wat
 - **Lekkend toilet:** herkent herhaalde, gelijke kleine bijvullingen binnen korte tijd (een lekkende vlotter of spoelklep). Standaard alleen 's nachts.
 - **Meter bereikbaar:** een melding als de watermeter offline is, want dan werkt de lekbewaking niet.
 - **Lektest:** een schakelaar die 5 minuten een lek simuleert en een TEST-melding stuurt, zonder water te verspillen.
+- **Afwezigheid & vakantie:** als niemand thuis is (aanwezigheidsentiteit) of de vakantiemodus aan staat, geeft 5 minuten stroming al een alarm. In de vakantiemodus krijg je ook dagelijks een "alles ok"-bericht.
+- **Bekend verbruik:** sproeiers, het bijvullen van de jacuzzi en dergelijke geven geen lekalarm en worden apart geteld.
+- **Weekdagpatroon:** de drempel kan zaterdag vergelijken met eerdere zaterdagen, in plaats van met de laatste 7 dagen.
+- **Vorstwaarschuwing:** bij vorst, met een dringende melding als de buitenkraan open staat.
 - **Hoofdkraan (optioneel):** de kraan automatisch dichtzetten bij een nachtelijk lek en/of een lekkend toilet. Ondersteunt `valve`, `switch` en `input_boolean`.
 - **Meldingen via elke actie,** bijvoorbeeld `whatsapp.send_message`, `notify.mobile_app_x` of `notify.send_message`, plus events voor eigen automations.
 - **Dashboard** in de map `dashboards/`.
@@ -36,7 +40,7 @@ Waterverbruik, tapbeurten en lekbewaking voor Home Assistant. Werkt met elke wat
 
 4. Kies de meterstand-sensor (device class `water`, in m³ of L). De stromingssensor, de warmwatersensor en de meldingsactie zijn optioneel.
 
-Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen Bronnen, Meldingen, Dagverbruik, Lekdetectie, Tapbeurten, Lekkend toilet en Hoofdkraan.
+Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen Bronnen, Meldingen, Dagverbruik, Afwezigheid & vakantie, Bekend verbruik, Vorst, Lekdetectie, Tapbeurten, Lekkend toilet en Hoofdkraan.
 
 ### Voorbeelden van meldingen
 
@@ -72,6 +76,11 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
 | `binary_sensor.waterbewaking_abnormal_usage` | Afwijkend dagverbruik |
 | `binary_sensor.waterbewaking_meter_ok` | Watermeter bereikbaar |
 | `binary_sensor.waterbewaking_night_window` | Nachtbewaking actief |
+| `binary_sensor.waterbewaking_away` | Niemand thuis / vakantie (strenge bewaking) |
+| `binary_sensor.waterbewaking_excluded_usage` | Bekend verbruik actief (sproeiers, jacuzzi, …) |
+| `sensor.waterbewaking_excluded_today` | Liters bekend verbruik vandaag |
+| `binary_sensor.waterbewaking_frost` | Vorst (buitentemperatuur) |
+| `switch.waterbewaking_vacation` | Vakantiemodus |
 | `switch.waterbewaking_leak_test` | Lektest (5 minuten) |
 | `button.waterbewaking_test_notification` / `_reset_alarm` / `_refresh_statistics` | Bediening |
 
@@ -84,6 +93,10 @@ Alle andere instellingen staan onder **Configureren**, verdeeld over de groepen 
   - `meter_unavailable`
   - `meter_recovered`
   - `leak_test`
+  - `away_leak`
+  - `vacation_report`
+  - `frost`
+  - `frost_tap_open`
 - `waterbewaking_session` na elke tapbeurt, met `volume`, `duration`, `avg_flow` en `hot_water_pct`.
 
 ## Dashboard

@@ -22,6 +22,21 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
 from .const import (
+    CONF_AWAY_LEAK_DURATION,
+    CONF_EXCLUDE_ENTITIES,
+    CONF_EXCLUDE_GRACE,
+    CONF_FROST_TEMP,
+    CONF_NOTIFY_AWAY,
+    CONF_NOTIFY_FROST,
+    CONF_OUTDOOR_TAP_ENTITY,
+    CONF_OUTDOOR_TEMP_ENTITY,
+    CONF_PRESENCE_ENTITY,
+    CONF_THRESHOLD_MODE,
+    CONF_VACATION_REPORT,
+    CONF_VALVE_ON_AWAY,
+    CONF_WEEKDAY_WEEKS,
+    INACTIVE_STATES,
+    MODE_WEEKDAY,
     CONF_ALARM_DAYS,
     CONF_ALARM_PERCENTAGE,
     CONF_CHECK_TIME,
@@ -139,6 +154,10 @@ class WaterMonitor:
         self.last_flow: datetime | None = None
         self.flow_since: datetime | None = None
         self.est_flow: float = 0.0
+        self.leak_last: datetime | None = None
+        self.leak_since: datetime | None = None
+        self.excluded_until: datetime | None = None
+        self.frost_active: bool = False
         self.session: dict[str, Any] | None = None
         self.test_until: datetime | None = None
 
@@ -153,6 +172,12 @@ class WaterMonitor:
         self.toilet_since: datetime | None = None
         self.health_notified: bool = False
         self.valve_closed_by: str | None = None
+        self.vacation: bool = False
+        self.away_since: datetime | None = None
+        self.away_notified: str | None = None
+        self.excluded_usage: dict[str, Any] = {"day": None, "liters": 0.0}
+        self.frost_notified: bool = False
+        self.tap_notified: bool = False
 
         # Daily statistics
         self.yesterday: float | None = None
@@ -258,6 +283,15 @@ class WaterMonitor:
         self.toilet_since = _dt(stored.get("toilet_since"))
         self.health_notified = bool(stored.get("health_notified", False))
         self.valve_closed_by = stored.get("valve_closed_by")
+        self.leak_last = _dt(stored.get("leak_last"))
+        self.leak_since = _dt(stored.get("leak_since"))
+        self.vacation = bool(stored.get("vacation", False))
+        self.away_since = _dt(stored.get("away_since"))
+        self.away_notified = stored.get("away_notified")
+        self.excluded_usage = stored.get("excluded_usage") or {"day": None, "liters": 0.0}
+        self.frost_active = bool(stored.get("frost_active", False))
+        self.frost_notified = bool(stored.get("frost_notified", False))
+        self.tap_notified = bool(stored.get("tap_notified", False))
 
         now = dt_util.utcnow()
         self._read_meter_state(self.hass.states.get(self.meter_entity), now)
@@ -327,6 +361,15 @@ class WaterMonitor:
                 "toilet_since": _iso(self.toilet_since),
                 "health_notified": self.health_notified,
                 "valve_closed_by": self.valve_closed_by,
+                "leak_last": _iso(self.leak_last),
+                "leak_since": _iso(self.leak_since),
+                "vacation": self.vacation,
+                "away_since": _iso(self.away_since),
+                "away_notified": self.away_notified,
+                "excluded_usage": self.excluded_usage,
+                "frost_active": self.frost_active,
+                "frost_notified": self.frost_notified,
+                "tap_notified": self.tap_notified,
             }
         )
 
@@ -377,11 +420,16 @@ class WaterMonitor:
             self._notify_listeners()
             return
         if old is not None and new > old:
-            self._estimate_flow(now, (new - old) * 1000)
-            self._mark_flow(now)
+            liters = (new - old) * 1000
+            excluded = self.excluded_active(now)
+            self._estimate_flow(now, liters)
+            self._mark_flow(now, excluded)
             if self.session is None:
                 self._start_session(now, old)
             self.session["last_activity"] = now
+            if excluded:
+                self.session["excluded"] = True
+                self._add_excluded_usage(now, liters)
         elif old is not None and new < old:
             _LOGGER.info(
                 "Meter %s went down (%s -> %s), restarting periods", self.meter_entity, old, new
@@ -430,10 +478,122 @@ class WaterMonitor:
             return 0.0
         return self.est_flow
 
-    def _mark_flow(self, now: datetime) -> None:
+    def _mark_flow(self, now: datetime, excluded: bool = False) -> None:
         if not self.flow_recent(now):
             self.flow_since = now
         self.last_flow = now
+        if excluded:
+            return
+        # Unexplained flow: the basis for leak detection
+        if self.leak_last is None or now - self.leak_last >= self.flow_window:
+            self.leak_since = now
+        self.leak_last = now
+
+    # ------------------------------------------------------------- exclusion
+    @property
+    def exclude_entities(self) -> list[str]:
+        value = self.opt(CONF_EXCLUDE_ENTITIES) or []
+        if isinstance(value, str):
+            value = [value] if value else []
+        return list(value)
+
+    def _entity_active(self, entity_id: str | None) -> bool:
+        if not entity_id:
+            return False
+        state = self.hass.states.get(entity_id)
+        return state is not None and str(state.state).lower() not in INACTIVE_STATES
+
+    def excluded_entities_active(self) -> list[str]:
+        return [e for e in self.exclude_entities if self._entity_active(e)]
+
+    def excluded_active(self, now: datetime | None = None) -> bool:
+        """Known usage (garden irrigation, hot tub refill...) is running or just stopped."""
+        now = now or dt_util.utcnow()
+        if self.excluded_entities_active():
+            self.excluded_until = now + self._minutes(CONF_EXCLUDE_GRACE)
+            return True
+        return self.excluded_until is not None and now < self.excluded_until
+
+    def _add_excluded_usage(self, now: datetime, liters: float) -> None:
+        day = dt_util.as_local(now).date().isoformat()
+        if self.excluded_usage.get("day") != day:
+            self.excluded_usage = {"day": day, "liters": 0.0}
+        self.excluded_usage["liters"] = round(self.excluded_usage["liters"] + liters, 1)
+
+    def excluded_today(self) -> float:
+        day = dt_util.now().date().isoformat()
+        if self.excluded_usage.get("day") != day:
+            return 0.0
+        return self.excluded_usage["liters"]
+
+    # ---------------------------------------------------------------- away
+    @property
+    def presence_entity(self) -> str | None:
+        return self._entity(CONF_PRESENCE_ENTITY)
+
+    @property
+    def is_away(self) -> bool:
+        if self.vacation:
+            return True
+        entity = self.presence_entity
+        if not entity:
+            return False
+        state = self.hass.states.get(entity)
+        if state is None or state.state in BAD_STATES:
+            return False
+        if entity.startswith("zone."):
+            try:
+                return float(state.state) == 0
+            except ValueError:
+                return False
+        return state.state not in ("home", "on")
+
+    @property
+    def away_leak_duration(self) -> timedelta:
+        return self._minutes(CONF_AWAY_LEAK_DURATION)
+
+    def away_leak(self, now: datetime | None = None) -> bool:
+        return self.is_away and self.continuous_flow(now) >= self.away_leak_duration
+
+    async def async_set_vacation(self, on: bool) -> None:
+        self.vacation = on
+        await self._async_save()
+        self._notify_listeners()
+
+    # ---------------------------------------------------------------- frost
+    @property
+    def outdoor_temp(self) -> float | None:
+        entity = self._entity(CONF_OUTDOOR_TEMP_ENTITY)
+        if not entity:
+            return None
+        state = self.hass.states.get(entity)
+        try:
+            return float(state.state) if state else None
+        except ValueError:
+            return None
+
+    def _frost_check(self) -> None:
+        temp = self.outdoor_temp
+        if temp is None:
+            return
+        limit = self._num(CONF_FROST_TEMP)
+        if not self.frost_active and temp <= limit:
+            self.frost_active = True
+            self.frost_notified = False
+            self.tap_notified = False
+            self._schedule_save()
+        elif self.frost_active and temp > limit + 1:
+            self.frost_active = False
+            self._schedule_save()
+        if not self.frost_active:
+            return
+        tap = self._entity(CONF_OUTDOOR_TAP_ENTITY)
+        if not self.frost_notified:
+            self.frost_notified = True
+            self.hass.async_create_task(self._async_frost_alert(temp, tap_open=False))
+        if tap and self._entity_active(tap) and not self.tap_notified:
+            self.tap_notified = True
+            self.hass.async_create_task(self._async_frost_alert(temp, tap_open=True))
 
     # --------------------------------------------------------------- periods
     async def _async_init_period_starts(self) -> None:
@@ -555,11 +715,13 @@ class WaterMonitor:
             "duration": round(duration),
             "avg_flow": round(volume / (duration / 60), 2),
             "hot_water_pct": round(100 * s["hot_s"] / duration, 1) if self.hot_water_entity else None,
+            "excluded": bool(s.get("excluded")),
         }
         self.sessions.append(record)
         self.sessions = self.sessions[-MAX_SESSIONS_KEPT:]
         self.hass.bus.async_fire(f"{DOMAIN}_session", {**record, "entry_id": self.entry.entry_id})
-        self._toilet_check(now, record)
+        if not record["excluded"]:
+            self._toilet_check(now, record)
         self._schedule_save()
 
     # ---------------------------------------------------------------- toilet
@@ -612,9 +774,11 @@ class WaterMonitor:
         now = now or dt_util.utcnow()
         if self.test_active:
             return self.leak_duration
-        if not self.flow_recent(now) or self.flow_since is None:
+        if self.leak_last is None or self.leak_since is None:
             return timedelta(0)
-        return now - self.flow_since
+        if now - self.leak_last >= self.flow_window:
+            return timedelta(0)
+        return now - self.leak_since
 
     def leak(self, now: datetime | None = None) -> bool:
         return self.continuous_flow(now) >= self.leak_duration
@@ -666,6 +830,19 @@ class WaterMonitor:
             if self.night_notified != key:
                 self.night_notified = key
                 self.hass.async_create_task(self._async_night_alert())
+        # Away / vacation: much stricter, any time of day
+        if self.is_away:
+            if self.away_since is None:
+                self.away_since = now
+                self._schedule_save()
+            key = _iso(self.away_since)
+            if not self.test_active and self.away_leak(now) and self.away_notified != key:
+                self.away_notified = key
+                self.hass.async_create_task(self._async_away_alert())
+        elif self.away_since is not None:
+            self.away_since = None
+            self._schedule_save()
+        self._frost_check()
         self._notify_listeners()
 
     # ---------------------------------------------------------- daily check
@@ -699,7 +876,9 @@ class WaterMonitor:
         """Refresh daily statistics and, once per day, evaluate the alarm streak."""
         ref_days = self.reference_days
         try:
-            days = await self.async_fetch_days(max(ref_days + 1, 31))
+            days = await self.async_fetch_days(
+                max(ref_days + 1, int(self._num(CONF_WEEKDAY_WEEKS)) * 7 + 1, 31)
+            )
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Could not read statistics for %s", self.meter_entity)
             return
@@ -709,7 +888,13 @@ class WaterMonitor:
         last = days[-1] if days else None
         self.yesterday = last["usage"] if last and last["date"] == yesterday_date else None
 
-        reference = [d["usage"] for d in days[:-1]][-ref_days:] if self.yesterday is not None else []
+        if self.opt(CONF_THRESHOLD_MODE) == MODE_WEEKDAY:
+            ref_days = int(self._num(CONF_WEEKDAY_WEEKS))
+            yday = date.fromisoformat(yesterday_date).weekday()
+            same = [d["usage"] for d in days[:-1] if date.fromisoformat(d["date"]).weekday() == yday]
+            reference = same[-ref_days:] if self.yesterday is not None else []
+        else:
+            reference = [d["usage"] for d in days[:-1]][-ref_days:] if self.yesterday is not None else []
         self.reference = reference
         if len(reference) == ref_days:
             self.average = round(sum(reference) / ref_days, 4)
@@ -730,6 +915,8 @@ class WaterMonitor:
                 if self.streak >= self.alarm_days and not self.streak_notified:
                     self.streak_notified = True
                     await self._async_abnormal_alert()
+            if self.vacation and self.opt(CONF_VACATION_REPORT):
+                await self._async_vacation_report()
             await self._async_save()
 
         self._notify_listeners()
@@ -807,6 +994,50 @@ class WaterMonitor:
                 f"binnen {int(self._num(CONF_TOILET_WINDOW))} minuten ({volumes} L).\n"
                 + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
                 + "\nControleer de vlotter en de spoelklep."
+            )
+
+    async def _async_away_alert(self) -> None:
+        await self._async_save()
+        minutes = int(self.continuous_flow().total_seconds() // 60)
+        closed = False
+        if self.opt(CONF_VALVE_ON_AWAY):
+            closed = await self._async_close_valve("away_leak")
+        reason = "vakantie" if self.vacation else "niemand thuis"
+        self._fire("away_leak", minutes=minutes, vacation=self.vacation, valve_closed=closed)
+        if self.opt(CONF_NOTIFY_AWAY):
+            await self._async_send(
+                f"🏠💧 Er loopt al {minutes} minuten water terwijl er {reason} is.\n\n"
+                f"Stroming: {self.flow_rate() or 0:.1f} L/min\n"
+                f"Vandaag verbruikt: {round((self.usage('day') or 0) * 1000)} L\n"
+                + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
+                + "\nControleer of dit klopt."
+            )
+
+    async def _async_vacation_report(self) -> None:
+        ok = not (self.leak() or self.toilet_leak or self.abnormal)
+        self._fire("vacation_report", yesterday=self.yesterday, ok=ok)
+        liters = round((self.yesterday or 0) * 1000)
+        await self._async_send(
+            ("🏖️✅ Vakantiecheck: alles in orde." if ok else "🏖️⚠️ Vakantiecheck: let op!")
+            + f"\nGisteren verbruikt: {liters} L"
+            + (f" (waarvan {round(self.excluded_today())} L bekend verbruik vandaag)" if self.excluded_today() else "")
+            + ("\n🚨 Lek actief" if self.leak() else "")
+            + ("\n🚽 Toilet lekt mogelijk" if self.toilet_leak else "")
+        )
+
+    async def _async_frost_alert(self, temp: float, tap_open: bool) -> None:
+        await self._async_save()
+        self._fire("frost_tap_open" if tap_open else "frost", temperature=temp)
+        if not self.opt(CONF_NOTIFY_FROST):
+            return
+        if tap_open:
+            await self._async_send(
+                f"🥶🚰 Het vriest ({temp:.1f} °C) en de buitenkraan staat open! "
+                "Zet hem dicht en tap de leiding af om bevriezen te voorkomen."
+            )
+        else:
+            await self._async_send(
+                f"🥶 Het gaat vriezen ({temp:.1f} °C). Denk aan de buitenkraan: dicht en aftappen."
             )
 
     async def _async_abnormal_alert(self) -> None:

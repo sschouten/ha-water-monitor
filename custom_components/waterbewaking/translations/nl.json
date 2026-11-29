@@ -56,7 +56,12 @@
               "alarm_percentage": "Alarmdrempel boven gemiddelde",
               "alarm_days": "Dagen boven drempel voor alarm",
               "reference_days": "Dagen in voortschrijdend gemiddelde",
-              "check_time": "Tijd dagelijkse controle"
+              "check_time": "Tijd dagelijkse controle",
+              "threshold_mode": "Drempel gebaseerd op",
+              "weekday_weeks": "Weken voor weekdaggemiddelde"
+            },
+            "data_description": {
+              "threshold_mode": "Voortschrijdend: de laatste N dagen. Weekdag: dezelfde weekdag in de laatste N weken (zaterdag tegen zaterdagen)."
             }
           },
           "lekkage": {
@@ -104,6 +109,38 @@
               "valve_entity": "Hoofdkraan (optioneel)",
               "valve_on_leak": "Hoofdkraan dicht bij nachtelijk lek",
               "valve_on_toilet": "Hoofdkraan dicht bij lekkend toilet"
+            }
+          },
+          "afwezigheid": {
+            "name": "Afwezigheid & vakantie",
+            "data": {
+              "presence_entity": "Aanwezigheid (persoon, groep, zone…)",
+              "away_leak_duration": "Stroming bij afwezigheid voor alarm",
+              "notify_away": "Melden bij stroming tijdens afwezigheid",
+              "valve_on_away": "Hoofdkraan dicht bij stroming tijdens afwezigheid",
+              "vacation_report": "Dagelijks vakantiebericht"
+            },
+            "data_description": {
+              "presence_entity": "Afwezig = niet home/on (zone: 0 personen). De vakantieschakelaar telt altijd als afwezig."
+            }
+          },
+          "uitsluiten": {
+            "name": "Bekend verbruik",
+            "data": {
+              "exclude_entities": "Entiteiten die water gebruiken (sproeiers, jacuzzi…)",
+              "exclude_grace": "Nog uitsluiten na stoppen"
+            },
+            "data_description": {
+              "exclude_entities": "Zolang een van deze aan/open is of sproeit, telt stroming niet mee voor lek- en toiletdetectie en wordt apart geteld."
+            }
+          },
+          "vorst": {
+            "name": "Vorst",
+            "data": {
+              "outdoor_temp_entity": "Buitentemperatuur-sensor",
+              "frost_temp": "Vorst onder",
+              "outdoor_tap_entity": "Buitenkraan / tuinklep (optioneel)",
+              "notify_frost": "Melden bij vorst"
             }
           }
         }
@@ -168,6 +205,9 @@
       },
       "flow": {
         "name": "Stroming"
+      },
+      "excluded_today": {
+        "name": "Bekend verbruik vandaag"
       }
     },
     "binary_sensor": {
@@ -188,6 +228,15 @@
       },
       "night_window": {
         "name": "Nachtbewaking"
+      },
+      "away": {
+        "name": "Afwezig"
+      },
+      "excluded_usage": {
+        "name": "Bekend verbruik actief"
+      },
+      "frost": {
+        "name": "Vorst"
       }
     },
     "button": {
@@ -204,6 +253,17 @@
     "switch": {
       "leak_test": {
         "name": "Lektest"
+      },
+      "vacation": {
+        "name": "Vakantiemodus"
+      }
+    }
+  },
+  "selector": {
+    "threshold_mode": {
+      "options": {
+        "rolling": "Voortschrijdend gemiddelde",
+        "weekday": "Dezelfde weekdag"
       }
     }
   }

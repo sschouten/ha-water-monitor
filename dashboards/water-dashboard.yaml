@@ -184,6 +184,61 @@ views:
         - type: conditional
           conditions:
           - condition: state
+            entity: switch.waterbewaking_vacation
+            state: 'on'
+          chip:
+            type: template
+            icon: mdi:palm-tree
+            icon_color: cyan
+            content: Vakantiemodus
+            tap_action:
+              action: more-info
+              entity: switch.waterbewaking_vacation
+        - type: conditional
+          conditions:
+          - condition: state
+            entity: binary_sensor.waterbewaking_away
+            state: 'on'
+          - condition: state
+            entity: switch.waterbewaking_vacation
+            state: 'off'
+          chip:
+            type: template
+            icon: mdi:home-export-outline
+            icon_color: blue
+            content: Niemand thuis · strenge bewaking
+            tap_action:
+              action: more-info
+              entity: binary_sensor.waterbewaking_away
+        - type: conditional
+          conditions:
+          - condition: state
+            entity: binary_sensor.waterbewaking_excluded_usage
+            state: 'on'
+          chip:
+            type: template
+            icon: mdi:sprinkler-variant
+            icon_color: green
+            content: 'Bekend verbruik: {{ states(''sensor.waterbewaking_excluded_today'') | float(0) | round(0) | int }} L'
+            tap_action:
+              action: more-info
+              entity: binary_sensor.waterbewaking_excluded_usage
+        - type: conditional
+          conditions:
+          - condition: state
+            entity: binary_sensor.waterbewaking_frost
+            state: 'on'
+          chip:
+            type: template
+            icon: mdi:snowflake-alert
+            icon_color: light-blue
+            content: 'Vorst: {{ state_attr(''binary_sensor.waterbewaking_frost'',''outdoor_temperature'') }} °C'
+            tap_action:
+              action: more-info
+              entity: binary_sensor.waterbewaking_frost
+        - type: conditional
+          conditions:
+          - condition: state
             entity: binary_sensor.waterbewaking_leak
             state: 'on'
           chip:
@@ -613,10 +668,16 @@ views:
           name: Lekkend toilet
         - entity: binary_sensor.waterbewaking_meter_ok
           name: Watermeter bereikbaar
+        - entity: binary_sensor.waterbewaking_away
+          name: Afwezig
+        - entity: binary_sensor.waterbewaking_excluded_usage
+          name: Bekend verbruik actief
+        - entity: binary_sensor.waterbewaking_frost
+          name: Vorst
         card_mod:
           style: 'ha-card { background: rgba(15,23,42,0.85); border-radius: 24px; border: 1px solid rgba(255,255,255,0.07); color: #e2e8f0; }'
       - type: grid
-        columns: 4
+        columns: 5
         square: false
         cards:
         - type: custom:button-card
@@ -665,3 +726,12 @@ views:
             service: button.press
             data:
               entity_id: button.waterbewaking_refresh_statistics
+        - type: custom:button-card
+          template: wm_knop
+          entity: switch.waterbewaking_vacation
+          name: '[[[ return entity.state === ''on'' ? ''Vakantie aan'' : ''Vakantie''; ]]]'
+          icon: mdi:palm-tree
+          variables:
+            kleur: '[[[ return entity.state === ''on'' ? ''#22d3ee'' : ''#94a3b8''; ]]]'
+          tap_action:
+            action: toggle

@@ -12,6 +12,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import WaterMonitorConfigEntry
 from .entity import WaterMonitorEntity
 
+VACATION = SwitchEntityDescription(
+    key="vacation",
+    translation_key="vacation",
+    entity_category=EntityCategory.CONFIG,
+)
+
 LEAK_TEST = SwitchEntityDescription(
     key="leak_test",
     translation_key="leak_test",
@@ -24,7 +30,12 @@ async def async_setup_entry(
     entry: WaterMonitorConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([LeakTestSwitch(entry.runtime_data, LEAK_TEST, "switch")])
+    async_add_entities(
+        [
+            LeakTestSwitch(entry.runtime_data, LEAK_TEST, "switch"),
+            VacationSwitch(entry.runtime_data, VACATION, "switch"),
+        ]
+    )
 
 
 class LeakTestSwitch(WaterMonitorEntity, SwitchEntity):
@@ -39,3 +50,17 @@ class LeakTestSwitch(WaterMonitorEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.monitor.async_stop_leak_test()
+
+
+class VacationSwitch(WaterMonitorEntity, SwitchEntity):
+    """Vacation mode: treat the house as empty and send a daily all-clear."""
+
+    @property
+    def is_on(self) -> bool:
+        return self.monitor.vacation
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.monitor.async_set_vacation(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.monitor.async_set_vacation(False)

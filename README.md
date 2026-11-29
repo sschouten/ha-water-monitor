@@ -20,6 +20,10 @@ Water usage, tap sessions and leak detection for Home Assistant. It works with a
 - **Leaking toilet:** detects repeated, similar small refills within a short time, such as a leaking flapper or fill valve. By default this runs at night only.
 - **Meter health:** you get a notification when the water meter goes offline, because leak detection cannot work without it.
 - **Leak test:** a switch that simulates a leak for 5 minutes and sends a TEST notification, so you can test without wasting water.
+- **Away & vacation mode:** while nobody is home (presence entity) or vacation mode is on, 5 minutes of flow already triggers an alarm. Vacation mode also sends a daily all-clear message.
+- **Known usage:** irrigation, a hot tub refill and the like do not trigger leak alarms, and are counted separately.
+- **Weekday pattern:** the threshold can compare Saturday with previous Saturdays, instead of using the last 7 days.
+- **Frost warning:** when it freezes outside, with an urgent alert if the outdoor tap is open.
 - **Main shut-off valve (optional):** can close automatically on a night leak and/or a leaking toilet. Supports `valve`, `switch` and `input_boolean`.
 - **Notifications through any action,** such as `whatsapp.send_message`, `notify.mobile_app_x` or `notify.send_message`, plus events for your own automations.
 - **Ready-made dashboard** that uses only `waterbewaking_*` entities.
@@ -37,7 +41,7 @@ Water usage, tap sessions and leak detection for Home Assistant. It works with a
 
 4. Select your meter reading sensor (device class `water`, in m³ or L). The flow sensor, hot water sensor and notification action are optional.
 
-All other settings are under **Configure**, grouped into Sources, Notifications, Daily usage, Leak detection, Sessions, Leaking toilet and Shut-off valve.
+All other settings are under **Configure**, grouped into Sources, Notifications, Daily usage, Away & vacation, Known usage, Frost, Leak detection, Sessions, Leaking toilet and Shut-off valve.
 
 ### Notification examples
 
@@ -75,6 +79,11 @@ Notification texts are in Dutch. If you want your own wording or language, leave
 | `binary_sensor.waterbewaking_abnormal_usage` | Abnormal daily usage |
 | `binary_sensor.waterbewaking_meter_ok` | Water meter reachable |
 | `binary_sensor.waterbewaking_night_window` | Night watch active |
+| `binary_sensor.waterbewaking_away` | Nobody home / vacation (strict monitoring) |
+| `binary_sensor.waterbewaking_excluded_usage` | Known usage running (irrigation, hot tub, …) |
+| `sensor.waterbewaking_excluded_today` | Litres of known usage today |
+| `binary_sensor.waterbewaking_frost` | Frost (outdoor temperature) |
+| `switch.waterbewaking_vacation` | Vacation mode |
 | `switch.waterbewaking_leak_test` | Leak test (5 minutes) |
 | `button.waterbewaking_test_notification` / `_reset_alarm` / `_refresh_statistics` | Controls |
 
@@ -87,6 +96,10 @@ Notification texts are in Dutch. If you want your own wording or language, leave
   - `meter_unavailable`
   - `meter_recovered`
   - `leak_test`
+  - `away_leak`
+  - `vacation_report`
+  - `frost`
+  - `frost_tap_open`
 - `waterbewaking_session` after every session, with `volume`, `duration`, `avg_flow` and `hot_water_pct`.
 
 Example: close a valve and flash a light on a toilet leak.
