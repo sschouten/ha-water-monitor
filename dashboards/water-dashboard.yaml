@@ -766,7 +766,7 @@ views:
             | Tijd | Soort | Liter | Duur | Warm |
             |:--|:--|--:|--:|--:|
             {% for r in rec -%}
-            | {{ as_local(as_datetime(r.end)).strftime('%H:%M') }} | {{ labels.get(r.type, '–') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ (r.hot_water_pct | round(0) | int ~ '%') if r.hot_water_pct is not none else '–' }} |
+            | {{ as_local(as_datetime(r.end)).strftime('%H:%M') }} | {{ labels.get(r.get('type'), '–') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ (r.hot_water_pct | round(0) | int ~ '%') if r.hot_water_pct is not none else '–' }} |
             {% endfor %}
             {% if not rec %}_Nog geen tapbeurten._{% endif %}
           card_mod:
@@ -803,7 +803,7 @@ views:
             |:--|:--|--:|--:|--:|--:|
             {% for r in rec -%}
             {% set e = as_local(as_datetime(r.end)) -%}
-            | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.gas_pending else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
+            | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.get('gas_pending') else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
             {% endfor %}
             {% if not rec %}_Nog geen douchebeurten._{% endif %}{% endif %}
           card_mod:
@@ -1088,7 +1088,7 @@ views:
         | Tijd | Soort | Liter | Duur | Warm |
         |:--|:--|--:|--:|--:|
         {% for r in rec -%}
-        | {{ as_local(as_datetime(r.end)).strftime('%H:%M') }} | {{ labels.get(r.type, '–') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ (r.hot_water_pct | round(0) | int ~ '%') if r.hot_water_pct is not none else '–' }} |
+        | {{ as_local(as_datetime(r.end)).strftime('%H:%M') }} | {{ labels.get(r.get('type'), '–') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ (r.hot_water_pct | round(0) | int ~ '%') if r.hot_water_pct is not none else '–' }} |
         {% endfor %}
         {% if not rec %}_Nog geen tapbeurten._{% endif %}
       card_mod:
@@ -1105,7 +1105,7 @@ views:
         |:--|:--|--:|--:|--:|--:|
         {% for r in rec -%}
         {% set e = as_local(as_datetime(r.end)) -%}
-        | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.gas_pending else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
+        | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.get('gas_pending') else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
         {% endfor %}
         {% if not rec %}_Nog geen douchebeurten._{% endif %}{% endif %}
       card_mod:
@@ -1236,7 +1236,7 @@ views:
         |:--|:--|--:|--:|--:|--:|
         {% for r in rec -%}
         {% set e = as_local(as_datetime(r.end)) -%}
-        | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.gas_pending else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
+        | {{ e.strftime('%d-%m') }} | {{ e.strftime('%H:%M') }} | {{ r.volume | round(0) | int }} | {{ (r.duration / 60) | round(1) }} min | {{ ('%.3f' | format(r.gas_m3) ~ ' m³') if r.gas_m3 is not none else ('…' if r.get('gas_pending') else '–') }} | {{ ('€ ' ~ '%.2f' | format(r.cost)) | replace('.', ',') if r.cost is not none else '–' }} |
         {% endfor %}
         {% if not rec %}_Nog geen douchebeurten._{% endif %}{% endif %}
       card_mod:
