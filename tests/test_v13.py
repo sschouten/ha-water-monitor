@@ -127,3 +127,20 @@ async def test_frost_alerts(
     hass.states.async_set("sensor.buiten", "2.0", {"unit_of_measurement": "°C"})
     await _step(hass, freezer, 15)
     assert hass.states.get("binary_sensor.waterbewaking_frost").state == "off"
+
+
+async def test_away_single_pulse_no_alert(
+    recorder_mock, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    freezer.move_to("2026-11-29 14:00:00+01:00")
+    hass.states.async_set("group.presence_home", "not_home")
+    calls = async_mock_service(hass, "whatsapp", "send_message")
+    await _setup(hass, options={"presence_entity": "group.presence_home"})
+    # One meter step (1 L), then nothing: the flow window keeps "water running"
+    # on for a while, but that is no continuous flow and no away alarm.
+    await _step(hass, freezer, 60, meter=100.001)
+    for _ in range(14):
+        await _step(hass, freezer, 60, meter=100.001)
+    assert len(calls) == 0
+    assert hass.states.get("binary_sensor.waterbewaking_leak").state == "off"

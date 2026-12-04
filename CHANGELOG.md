@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 – Fix
+
+- **Away alarm on a single pulse fixed.** One meter step (e.g. 1 L) kept "water running" on for the flow window, and that quiet tail counted as continuous flow, so the away alarm fired after 5 minutes with 0.0 L/min. Continuous flow now only counts the span actually covered by meter steps. This also applies to the night leak check.
+- Leak and away checks now also run on every meter step, not only on the minute tick.
+
 ## 1.5.0 – Simpler
 
 - **Sensitivity** for leak detection and toilet-leak detection: low, normal, high or custom (`select.waterbewaking_leak_sensitivity`, `select.waterbewaking_toilet_sensitivity`). Existing values are migrated: defaults become *normal*, anything else *custom*.

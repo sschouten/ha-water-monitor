@@ -489,6 +489,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             excluded = self.excluded_active(now)
             self._estimate_flow(now, liters)
             self._mark_flow(now, excluded)
+            self._leak_checks(now)
             if self.session is None:
                 self._start_session(now, old)
             self.session["last_activity"] = now
@@ -850,7 +851,10 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             return timedelta(0)
         if now - self.leak_last >= self.flow_window:
             return timedelta(0)
-        return now - self.leak_since
+        # Only the span actually covered by meter steps counts. The flow window
+        # bridges gaps between steps, but the quiet tail after the last step is
+        # not flow: a single 1 L pulse must not grow into minutes of "flow".
+        return self.leak_last - self.leak_since
 
     def leak(self, now: datetime | None = None) -> bool:
         return self.continuous_flow(now) >= self.leak_duration
@@ -900,6 +904,12 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self._health_check(now)
         if self.test_until is not None and now >= self.test_until:
             self.test_until = None
+        self._leak_checks(now)
+        self._frost_check()
+        self._notify_listeners()
+
+    def _leak_checks(self, now: datetime) -> None:
+        """Night leak and away leak; runs on every tick and on every meter step."""
         if not self.test_active and self.leak(now) and self.in_night(now):
             key = self._night_key(now)
             if self.night_notified != key:
@@ -917,8 +927,6 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         elif self.away_since is not None:
             self.away_since = None
             self._schedule_save()
-        self._frost_check()
-        self._notify_listeners()
 
     # ---------------------------------------------------------- daily check
     @callback
