@@ -44,9 +44,11 @@ async def async_setup_entry(
 class LeakTestSwitch(WaterMonitorEntity, SwitchEntity):
     """Simulates a leak for a few minutes to test notifications and dashboards."""
 
-    @property
-    def is_on(self) -> bool:
-        return self.monitor.test_active
+    def _refresh(self) -> bool:
+        value = self.monitor.test_active
+        changed = value != self._attr_is_on
+        self._attr_is_on = value
+        return changed
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.monitor.async_start_leak_test()
@@ -58,9 +60,11 @@ class LeakTestSwitch(WaterMonitorEntity, SwitchEntity):
 class VacationSwitch(WaterMonitorEntity, SwitchEntity):
     """Vacation mode: treat the house as empty and send a daily all-clear."""
 
-    @property
-    def is_on(self) -> bool:
-        return self.monitor.vacation
+    def _refresh(self) -> bool:
+        value = self.monitor.vacation
+        changed = value != self._attr_is_on
+        self._attr_is_on = value
+        return changed
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self.monitor.async_set_vacation(True)

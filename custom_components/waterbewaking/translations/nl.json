@@ -376,6 +376,9 @@
       },
       "appliance_grace": {
         "name": "Pauze apparaat toegestaan"
+      },
+      "away_min_volume": {
+        "name": "Minimale hoeveelheid bij afwezigheid voor alarm"
       }
     },
     "select": {
@@ -434,6 +437,14 @@
           "high": "Hoog",
           "custom": "Eigen"
         }
+      },
+      "message_language": {
+        "name": "Taal van meldingen",
+        "state": {
+          "auto": "Automatisch (taal van Home Assistant)",
+          "nl": "Nederlands",
+          "en": "English"
+        }
       }
     },
     "time": {
@@ -449,6 +460,12 @@
       "report_time": {
         "name": "Weekrapport: tijd"
       }
+    }
+  },
+  "issues": {
+    "notify_failed": {
+      "title": "Waterbewaking kon een melding niet versturen",
+      "description": "De meldactie `{action}` is mislukt: {error}\n\nControleer de meldactie en het doel via **Configureren** bij de integratie en druk daarna op *Testmelding versturen*. De gemiste melding staat als blijvende melding in Home Assistant. Deze reparatie verdwijnt zodra een melding weer aankomt."
     }
   }
 }

@@ -103,9 +103,9 @@ Alle andere instellingen zijn `number`-, `time`-, `switch`- en `select`-entiteit
 
 | Groep | Belangrijkste instellingen |
 |---|---|
-| Meldingen | Welke meldingen je krijgt, dagelijks vakantiebericht, testmelding |
+| Meldingen | Welke meldingen je krijgt, dagelijks vakantiebericht, taal van meldingen, testmelding |
 | Weekrapport | Aan/uit, dag, tijd en welke onderdelen (verbruik, kosten, tapbeurten, meldingen) |
-| Lekdetectie | Gevoeligheid, start/einde nachtbewaking, vorsttemperatuur |
+| Lekdetectie | Gevoeligheid, start/einde nachtbewaking, minimale hoeveelheid bij afwezigheid, vorsttemperatuur |
 | Dagverbruik | Alarmdrempel (%), dagen boven drempel, gemiddelde (voortschrijdend of zelfde weekdag) |
 | Lekkend toilet | Aan/uit, alleen 's nachts, gevoeligheid |
 | Herkenning tapbeurten | Stekker van wasmachine en vaatwasser, met hun vermogensgrens |
@@ -125,6 +125,12 @@ Alle andere instellingen zijn `number`-, `time`-, `switch`- en `select`-entiteit
 Pas je een van deze getallen aan, dan springt het niveau vanzelf op *eigen*.
 
 **Geavanceerde instellingen.** Zo'n 30 instellingen, zoals marges, pauzes, herkenningsgrenzen en temperaturen, zijn gemarkeerd als geavanceerd. Ze zijn verborgen op de apparaatpagina, maar werken gewoon op dashboards. Op de Config-tab staan ze per groep in een ingeklapt blok **Geavanceerd**.
+
+**Afwezigheidsalarm.** Als niemand thuis is, is voor een alarm zowel de duur van het gevoeligheidsniveau nodig *als* een minimale hoeveelheid in dat stuk (standaard 5 L, `number.waterbewaking_away_min_volume`, 0 = uit). Twee losse liters met een paar minuten ertussen geven dus geen alarm. In de melding staan de minuten en de liters.
+
+**Taal van meldingen.** Meldingen en het weekrapport zijn Nederlands of Engels. *Automatisch* volgt de taal van Home Assistant (Nederlands als die op Nederlands staat, anders Engels); met `select.waterbewaking_message_language` zet je de taal vast. Installaties van voor 1.6 blijven op Nederlands tot je dit wijzigt.
+
+**Mislukte meldingen.** Als de meldactie faalt of niet bestaat, toont Home Assistant een reparatie en de gemiste melding als blijvende melding. De reparatie verdwijnt zodra een melding weer aankomt.
 
 **Prijzen.** Is er onder Configureren een prijs-sensor ingesteld, dan wordt die gebruikt; anders de vaste prijs. Vul prijzen in inclusief btw en, voor water, inclusief belasting op leidingwater. Sensoren in €/L worden omgerekend naar €/m³.
 
@@ -232,6 +238,8 @@ Wil je één regel per tapbeurt? Sla het event `waterbewaking_session` op met ee
 ## Hoe het werkt
 
 - **Stroming:** het water "loopt" zolang de meterstand in de laatste 15 minuten (instelbaar) is gestegen. Daardoor worden ook kleine lekken op pulsmeters gezien, vanaf ongeveer 0,07 L/min bij 1 L per puls. Zonder stromingssensor wordt de stroming geschat uit de grootte van elke meterstap en de tijd ertussen.
+- **Onafgebroken stroming:** de tijd tussen de eerste en de laatste meterstap van één stuk (stappen met minder dan het stromingsvenster ertussen). De stille tijd na de laatste stap telt niet mee, dus één losse puls is nooit een lek.
+- **Licht voor Home Assistant:** de integratie reageert op meterwijzigingen en controleert alleen elke 15 s als er water loopt of een tapbeurt open staat, anders elke 60 s. Entiteiten worden alleen bijgewerkt als hun waarde verandert, instellingen alleen als een instelling verandert, lange lijsten (historie, recente tapbeurten) blijven buiten de recorder en gewone statuswijzigingen worden gebundeld opgeslagen.
 - **Tapbeurten:** een tapbeurt begint bij stroming en eindigt na een pauze van 150 s (instelbaar). Met een stromingssensor telt alleen de tijd met stroming mee voor de duur.
 - **Lekkend toilet:** zoekt kleine tapbeurten (0,5–3 L) die qua grootte dicht bij elkaar liggen. Bij gevoeligheid *normaal* gaat het alarm aan bij 4 stuks binnen 60 minuten. Na 2 uur zonder zulke bijvullingen wist het weer. Is er die nacht al een lekmelding verstuurd, dan volgt geen tweede.
 - **Herkenning:** eerst bekend verbruik, dan wasmachine / vaatwasser (vermogen boven 5 W tijdens de tapbeurt, korte pauzes tot 5 min toegestaan), dan douche, dan toiletspoeling (3–9 L, hooguit 120 s, minder dan 10% warm water). De rest is *kraan/overig*. Alle grenzen zijn instellingen.
@@ -244,13 +252,20 @@ Wil je één regel per tapbeurt? Sla het event `waterbewaking_session` op met ee
 
 - Instellingen uit de opties van een eerdere versie worden automatisch overgenomen. Lek- en toiletwaarden die bij een niveau passen, krijgen dat niveau; andere waarden worden *eigen*.
 - Sinds 1.5.0 zijn de keuzes voor de prijsbron weg (de prijs-sensor wordt automatisch gebruikt) en staan de losse sensoren `last_session_duration` / `_flow` / `_hot_water` uit; hun waarden staan als attribuut bij `sensor.waterbewaking_last_session`. Gebruik je ze, zet ze dan weer aan op de entiteitpagina.
+- 1.6.0 voegt een minimale hoeveelheid voor het afwezigheidsalarm toe (standaard 5 L) en een taal voor meldingen (bestaande installaties blijven Nederlands). `sensor.waterbewaking_flow` is afgerond op 0,1 L/min.
 - Alle wijzigingen staan in [CHANGELOG.md](CHANGELOG.md).
 
 ## Disclaimer
 
 Deze integratie vervangt geen lekdetectoren bij apparaten. Een lek dat alleen ontstaat terwijl je tapt, valt niet op als onafgebroken stroming. Test je instellingen, bijvoorbeeld met de lektest.
 
+## Diagnose
+
+Instellingen › Apparaten & diensten › Waterbewaking › ⋮ › **Diagnostische gegevens downloaden** geeft één bestand met de instellingen en de interne tellers (stroming, lek, afwezigheid, tapbeurt). Het meldingsdoel staat er niet in. Voeg het toe aan een issue.
+
 ## Tests
+
+De tests draaien ook op GitHub bij elke push en voor elke release.
 
 ```
 pip install pytest-homeassistant-custom-component

@@ -11,17 +11,26 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_ON
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
+    async_call_later,
     async_track_state_change_event,
     async_track_time_change,
-    async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
 from .costs import CostsMixin
+from .messages import resolve_language, text
 from .recognition import RecognitionMixin
 from .report import ReportMixin
 from .settings import SETTING_KEYS
@@ -43,6 +52,10 @@ from .const import (
     CONF_REPORT_TIME,
     GAS_METER,
     CONF_AWAY_LEAK_DURATION,
+    CONF_AWAY_MIN_VOLUME,
+    CONF_MESSAGE_LANGUAGE,
+    IDLE_TICK_SECONDS,
+    SAVE_DELAY_SECONDS,
     CONF_EXCLUDE_ENTITIES,
     CONF_EXCLUDE_GRACE,
     CONF_FROST_TEMP,
@@ -110,6 +123,12 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
         self._listeners: list[Callable[[], None]] = []
+        self._setting_listeners: list[Callable[[], None]] = []
+        self._options: dict[str, Any] | None = None
+        self._tick_unsub: CALLBACK_TYPE | None = None
+        self._tick_fast: bool = False
+        self._today_cache: tuple[Any, list[dict[str, Any]]] | None = None
+        self.notify_failed: str | None = None
         self._unsubs: list[Callable[[], None]] = []
         self._timer_unsubs: list[Callable[[], None]] = []
         self.settings: dict[str, Any] = {}
@@ -127,6 +146,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self.est_flow: float = 0.0
         self.leak_last: datetime | None = None
         self.leak_since: datetime | None = None
+        self.leak_liters: float = 0.0
         self.excluded_until: datetime | None = None
         self.frost_active: bool = False
         self.session: dict[str, Any] | None = None
@@ -166,11 +186,18 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
     # ------------------------------------------------------------------ config
     @property
     def options(self) -> dict[str, Any]:
-        opts = self._raw_options()
-        for selector, levels in PRESETS.items():
-            if opts.get(selector) in levels:
-                opts.update(levels[opts[selector]])
-        return opts
+        """Effective options. Cached: this is read many times on every update."""
+        if self._options is None:
+            opts = self._raw_options()
+            for selector, levels in PRESETS.items():
+                if opts.get(selector) in levels:
+                    opts.update(levels[opts[selector]])
+            self._options = opts
+        return self._options
+
+    @callback
+    def invalidate_options(self) -> None:
+        self._options = None
 
     def _raw_options(self) -> dict[str, Any]:
         return {**DEFAULTS, **self.entry.data, **self.entry.options, **self.settings}
@@ -188,6 +215,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             self.settings.update(PRESETS[selector][self.opt(selector)])
             self.settings[selector] = CUSTOM
         self.settings[key] = value
+        self.invalidate_options()
         await self._async_save()
         if key in ("check_time", "report_time"):
             self._register_timers()
@@ -195,6 +223,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             # Cost sensors are only created when a price is configured
             self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
             return
+        self._notify_setting_listeners()
         self._notify_listeners()
 
     def _migrate_settings(self) -> bool:
@@ -217,6 +246,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             )
             self.settings[selector] = level
             changed = True
+        self.invalidate_options()
         return changed
 
     def opt(self, key: str) -> Any:
@@ -282,12 +312,16 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
 
     # ------------------------------------------------------------- listeners
     @callback
-    def async_add_listener(self, update: Callable[[], None]) -> Callable[[], None]:
-        self._listeners.append(update)
+    def async_add_listener(
+        self, update: Callable[[], None], settings: bool = False
+    ) -> Callable[[], None]:
+        """Register for updates. Setting entities only hear about changed settings."""
+        listeners = self._setting_listeners if settings else self._listeners
+        listeners.append(update)
 
         @callback
         def remove() -> None:
-            self._listeners.remove(update)
+            listeners.remove(update)
 
         return remove
 
@@ -296,11 +330,22 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         for update in list(self._listeners):
             update()
 
+    @callback
+    def _notify_setting_listeners(self) -> None:
+        for update in list(self._setting_listeners):
+            update()
+
     # ------------------------------------------------------------- lifecycle
     async def async_start(self) -> None:
         stored = await self._store.async_load() or {}
         self.settings = stored.get("settings", {})
+        self.invalidate_options()
         migrated = self._migrate_settings()
+        if stored and CONF_MESSAGE_LANGUAGE not in self.settings:
+            # Installs from before 1.6 always had Dutch messages: keep that
+            self.settings[CONF_MESSAGE_LANGUAGE] = "nl"
+            self.invalidate_options()
+            migrated = True
         self.day_stats = stored.get("day_stats", {})
         self.alert_log = stored.get("alert_log", [])
         self.last_report = stored.get("last_report")
@@ -318,6 +363,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self.valve_closed_by = stored.get("valve_closed_by")
         self.leak_last = _dt(stored.get("leak_last"))
         self.leak_since = _dt(stored.get("leak_since"))
+        self.leak_liters = float(stored.get("leak_liters", 0.0))
         self.vacation = bool(stored.get("vacation", False))
         self.away_since = _dt(stored.get("away_since"))
         self.away_notified = stored.get("away_notified")
@@ -354,11 +400,23 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
                     self.hass, [self.hot_water_entity], self._handle_hot_event
                 )
             )
-        self._unsubs.append(
-            async_track_time_interval(
-                self.hass, self._handle_tick, timedelta(seconds=TICK_SECONDS)
+        # Rarely changing sources: follow them directly so the slow tick costs nothing
+        watched = {
+            e
+            for e in (
+                self.presence_entity,
+                self.valve_entity,
+                self._entity(CONF_OUTDOOR_TAP_ENTITY),
+                *self.exclude_entities,
             )
-        )
+            if e
+        }
+        if watched:
+            self._unsubs.append(
+                async_track_state_change_event(
+                    self.hass, sorted(watched), self._handle_source_event
+                )
+            )
         self._register_timers()
         if migrated:
             await self._async_save()
@@ -368,6 +426,28 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
 
         await self.async_daily_check(evaluate=False)
         self._handle_tick(now)
+
+    # ------------------------------------------------------------------ tick
+    def _wants_fast_tick(self, now: datetime) -> bool:
+        """Short interval only while something is going on; a slow one otherwise."""
+        return bool(
+            self.session is not None
+            or self.test_active
+            or self.gas_pending
+            or self.flow_on
+            or self.flow_recent(now)
+        )
+
+    def _schedule_tick(self, now: datetime, force_fast: bool = False) -> None:
+        fast = force_fast or self._wants_fast_tick(now)
+        if self._tick_unsub is not None:
+            if fast == self._tick_fast or not fast:
+                return
+            self._tick_unsub()
+        self._tick_fast = fast
+        self._tick_unsub = async_call_later(
+            self.hass, TICK_SECONDS if fast else IDLE_TICK_SECONDS, self._handle_tick
+        )
 
     def _register_timers(self) -> None:
         for unsub in self._timer_unsubs:
@@ -399,10 +479,18 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             unsub()
         self._unsubs.clear()
         self._timer_unsubs.clear()
+        if self._tick_unsub is not None:
+            self._tick_unsub()
+            self._tick_unsub = None
         await self._async_save()
 
     async def _async_save(self) -> None:
-        await self._store.async_save(
+        """Write now (alarms, settings, shutdown). Replaces a pending batched save."""
+        await self._store.async_save(self._data_to_save())
+
+    @callback
+    def _data_to_save(self) -> dict[str, Any]:
+        return (
             {
                 "period_starts": self.period_starts,
                 "streak": self.streak,
@@ -418,6 +506,7 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
                 "valve_closed_by": self.valve_closed_by,
                 "leak_last": _iso(self.leak_last),
                 "leak_since": _iso(self.leak_since),
+                "leak_liters": self.leak_liters,
                 "vacation": self.vacation,
                 "away_since": _iso(self.away_since),
                 "away_notified": self.away_notified,
@@ -440,7 +529,8 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self._schedule_save()
 
     def _schedule_save(self) -> None:
-        self.hass.async_create_task(self._async_save())
+        """Routine changes: one write per batch instead of one per change."""
+        self._store.async_delay_save(self._data_to_save, SAVE_DELAY_SECONDS)
 
     # ------------------------------------------------------------ meter data
     def _read_meter_state(self, state: State | None, now: datetime) -> float | None:
@@ -480,16 +570,21 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
     def _handle_meter_event(self, event: Event[EventStateChangedData]) -> None:
         now = dt_util.utcnow()
         old = self.reading
+        was_ok = self.meter_ok
         new = self._read_meter_state(event.data["new_state"], now)
         if new is None:
             self._notify_listeners()
             return
+        if not was_ok:
+            # Back after an outage: report it now, not at the next tick
+            self._health_check(now)
         if old is not None and new > old:
             liters = (new - old) * 1000
             excluded = self.excluded_active(now)
             self._estimate_flow(now, liters)
-            self._mark_flow(now, excluded)
+            self._mark_flow(now, excluded, liters)
             self._leak_checks(now)
+            self._schedule_tick(now, force_fast=True)
             if self.session is None:
                 self._start_session(now, old)
             self.session["last_activity"] = now
@@ -516,8 +611,17 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
                 self._start_session(now, self.reading)
             if self.session is not None:
                 self.session["last_activity"] = now
+            self._schedule_tick(now, force_fast=True)
         elif self.session is not None:
             self.session["last_activity"] = now
+        self._notify_listeners()
+
+    @callback
+    def _handle_source_event(self, event: Event[EventStateChangedData]) -> None:
+        """Presence, valve, outdoor tap or known usage changed."""
+        now = dt_util.utcnow()
+        self._leak_checks(now)
+        self._frost_check()
         self._notify_listeners()
 
     @callback
@@ -534,18 +638,19 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             minutes = 1.0
         else:
             minutes = max((now - previous).total_seconds() / 60, 1 / 6)
-        self.est_flow = round(liters / minutes, 2)
+        self.est_flow = round(liters / minutes, 1)
 
     def flow_rate(self, now: datetime | None = None) -> float | None:
         """Current flow in L/min: the flow sensor when configured, else estimated."""
         if self.flow_entity:
-            return self.flow_value
+            # One decimal: sensor jitter should not produce a new state every few seconds
+            return round(self.flow_value, 1) if self.flow_value is not None else None
         now = now or dt_util.utcnow()
         if self.last_flow is None or now - self.last_flow > timedelta(minutes=3):
             return 0.0
         return self.est_flow
 
-    def _mark_flow(self, now: datetime, excluded: bool = False) -> None:
+    def _mark_flow(self, now: datetime, excluded: bool = False, liters: float = 0.0) -> None:
         if not self.flow_recent(now):
             self.flow_since = now
         self.last_flow = now
@@ -554,7 +659,9 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         # Unexplained flow: the basis for leak detection
         if self.leak_last is None or now - self.leak_last >= self.flow_window:
             self.leak_since = now
+            self.leak_liters = 0.0
         self.leak_last = now
+        self.leak_liters = round(self.leak_liters + liters, 1)
 
     # ------------------------------------------------------------- exclusion
     @property
@@ -620,7 +727,11 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         return self._minutes(CONF_AWAY_LEAK_DURATION)
 
     def away_leak(self, now: datetime | None = None) -> bool:
-        return self.is_away and self.continuous_flow(now) >= self.away_leak_duration
+        return (
+            self.is_away
+            and self.continuous_flow(now) >= self.away_leak_duration
+            and self.continuous_volume(now) >= self._num(CONF_AWAY_MIN_VOLUME)
+        )
 
     async def async_set_vacation(self, on: bool) -> None:
         self.vacation = on
@@ -759,10 +870,18 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
 
     def sessions_today(self) -> list[dict[str, Any]]:
         today = dt_util.now().date()
-        return [
-            s for s in self.sessions
-            if (end := _dt(s["end"])) is not None and dt_util.as_local(end).date() == today
-        ]
+        last = self.sessions[-1] if self.sessions else None
+        key = (today, len(self.sessions), id(last))
+        if self._today_cache is None or self._today_cache[0] != key:
+            self._today_cache = (
+                key,
+                [
+                    s for s in self.sessions
+                    if (end := _dt(s["end"])) is not None
+                    and dt_util.as_local(end).date() == today
+                ],
+            )
+        return self._today_cache[1]
 
     def _finish_session(self, now: datetime) -> None:
         s = self.session
@@ -856,6 +975,15 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         # not flow: a single 1 L pulse must not grow into minutes of "flow".
         return self.leak_last - self.leak_since
 
+    def continuous_volume(self, now: datetime | None = None) -> float:
+        """Litres used during the current stretch of unexplained flow."""
+        now = now or dt_util.utcnow()
+        if self.test_active or self.leak_last is None:
+            return 0.0 if not self.test_active else float("inf")
+        if now - self.leak_last >= self.flow_window:
+            return 0.0
+        return self.leak_liters
+
     def leak(self, now: datetime | None = None) -> bool:
         return self.continuous_flow(now) >= self.leak_duration
 
@@ -885,10 +1013,17 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             self.health_notified = False
             self.hass.async_create_task(self._async_health_alert(True))
 
-    # ------------------------------------------------------------------ tick
     @callback
     def _handle_tick(self, now: datetime) -> None:
         now = dt_util.utcnow()
+        self._tick_unsub = None
+        try:
+            self._tick(now)
+        finally:
+            # Always keep ticking, also when one round fails
+            self._schedule_tick(now)
+
+    def _tick(self, now: datetime) -> None:
         self._rollover(now)
         self._update_costs()
         self._gas_pending_check(now)
@@ -1050,20 +1185,33 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
             EVENT_ALERT, {"type": kind, "entry_id": self.entry.entry_id, **data}
         )
 
+    @property
+    def language(self) -> str:
+        return resolve_language(self.opt(CONF_MESSAGE_LANGUAGE), self.hass.config.language)
+
+    def _t(self, key: str, **values: Any) -> str:
+        return text(self.language, key, **values)
+
+    def _today_liters(self) -> int:
+        return round((self.usage("day") or 0) * 1000)
+
     async def _async_night_alert(self) -> None:
         await self._async_save()
         minutes = int(self.continuous_flow().total_seconds() // 60)
         closed = False
         if self.opt(CONF_VALVE_ON_LEAK):
             closed = await self._async_close_valve("night_leak")
-        self._fire("night_leak", minutes=minutes, valve_closed=closed)
+        self._fire("night_leak", minutes=minutes, liters=self.leak_liters, valve_closed=closed)
         if self.opt(CONF_NOTIFY_NIGHT_LEAK):
             await self._async_send(
-                f"💧🚨 Er loopt al {minutes} minuten onafgebroken water.\n\n"
-                f"Vandaag verbruikt: {round((self.usage('day') or 0) * 1000)} L\n"
-                f"Meterstand: {(self.reading or 0):.3f} m³\n"
-                + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
-                + "\nControleer leidingen, kranen, toilet en apparaten."
+                self._t(
+                    "night_leak",
+                    minutes=minutes,
+                    liters=f"{self.leak_liters:g}",
+                    today=self._today_liters(),
+                    reading=f"{(self.reading or 0):.3f}",
+                    valve=self._t("valve_closed") if closed else "",
+                )
             )
 
     async def _async_toilet_alert(self, similar: list[dict[str, Any]], notify: bool = True) -> None:
@@ -1076,10 +1224,13 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
                    valve_closed=closed)
         if notify and self.opt(CONF_NOTIFY_TOILET):
             await self._async_send(
-                f"🚽💧 Mogelijk lekkend toilet: {len(similar)} gelijke kleine bijvullingen "
-                f"binnen {int(self._num(CONF_TOILET_WINDOW))} minuten ({volumes} L).\n"
-                + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
-                + "\nControleer de vlotter en de spoelklep."
+                self._t(
+                    "toilet_leak",
+                    count=len(similar),
+                    window=int(self._num(CONF_TOILET_WINDOW)),
+                    volumes=volumes,
+                    valve=self._t("valve_closed") if closed else "",
+                )
             )
 
     async def _async_away_alert(self) -> None:
@@ -1088,15 +1239,19 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         closed = False
         if self.opt(CONF_VALVE_ON_AWAY):
             closed = await self._async_close_valve("away_leak")
-        reason = "vakantie" if self.vacation else "niemand thuis"
-        self._fire("away_leak", minutes=minutes, vacation=self.vacation, valve_closed=closed)
+        self._fire("away_leak", minutes=minutes, liters=self.leak_liters,
+                   vacation=self.vacation, valve_closed=closed)
         if self.opt(CONF_NOTIFY_AWAY):
             await self._async_send(
-                f"🏠💧 Er loopt al {minutes} minuten water terwijl er {reason} is.\n\n"
-                f"Stroming: {self.flow_rate() or 0:.1f} L/min\n"
-                f"Vandaag verbruikt: {round((self.usage('day') or 0) * 1000)} L\n"
-                + ("🔒 Hoofdkraan is automatisch dichtgezet.\n" if closed else "")
-                + "\nControleer of dit klopt."
+                self._t(
+                    "away_leak",
+                    minutes=minutes,
+                    liters=f"{self.leak_liters:g}",
+                    reason=self._t("reason_vacation" if self.vacation else "reason_nobody"),
+                    flow=f"{self.flow_rate() or 0:.1f}",
+                    today=self._today_liters(),
+                    valve=self._t("valve_closed") if closed else "",
+                )
             )
 
     async def _async_vacation_report(self) -> None:
@@ -1104,11 +1259,15 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self._fire("vacation_report", yesterday=self.yesterday, ok=ok)
         liters = round((self.yesterday or 0) * 1000)
         await self._async_send(
-            ("🏖️✅ Vakantiecheck: alles in orde." if ok else "🏖️⚠️ Vakantiecheck: let op!")
-            + f"\nGisteren verbruikt: {liters} L"
-            + (f" (waarvan {round(self.excluded_today())} L bekend verbruik vandaag)" if self.excluded_today() else "")
-            + ("\n🚨 Lek actief" if self.leak() else "")
-            + ("\n🚽 Toilet lekt mogelijk" if self.toilet_leak else "")
+            self._t("vacation_ok" if ok else "vacation_warn")
+            + self._t("vacation_yesterday", liters=liters)
+            + (
+                self._t("vacation_known", liters=round(self.excluded_today()))
+                if self.excluded_today()
+                else ""
+            )
+            + (self._t("vacation_leak") if self.leak() else "")
+            + (self._t("vacation_toilet") if self.toilet_leak else "")
         )
 
     async def _async_frost_alert(self, temp: float, tap_open: bool) -> None:
@@ -1116,26 +1275,21 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self._fire("frost_tap_open" if tap_open else "frost", temperature=temp)
         if not self.opt(CONF_NOTIFY_FROST):
             return
-        if tap_open:
-            await self._async_send(
-                f"🥶🚰 Het vriest ({temp:.1f} °C) en de buitenkraan staat open! "
-                "Zet hem dicht en tap de leiding af om bevriezen te voorkomen."
-            )
-        else:
-            await self._async_send(
-                f"🥶 Het gaat vriezen ({temp:.1f} °C). Denk aan de buitenkraan: dicht en aftappen."
-            )
+        await self._async_send(self._t("frost_tap" if tap_open else "frost", temp=f"{temp:.1f}"))
 
     async def _async_abnormal_alert(self) -> None:
         self._fire("abnormal_usage", days=self.streak, yesterday=self.yesterday,
                    threshold=self.threshold)
         if self.opt(CONF_NOTIFY_ABNORMAL):
             await self._async_send(
-                f"💧⚠️ Waterverbruik al {self.streak} dagen achter elkaar boven de alarmdrempel.\n\n"
-                f"Gisteren: {self.yesterday:.3f} m³\n"
-                f"Drempel: {self.threshold:.3f} m³\n"
-                f"Gemiddelde {self.reference_days} dagen: {self.average:.3f} m³\n\n"
-                "Controleer op onnodig verbruik of een lekkage."
+                self._t(
+                    "abnormal",
+                    days=self.streak,
+                    yesterday=f"{self.yesterday:.3f}",
+                    threshold=f"{self.threshold:.3f}",
+                    reference_days=self.reference_days,
+                    average=f"{self.average:.3f}",
+                )
             )
 
     async def _async_health_alert(self, recovered: bool) -> None:
@@ -1143,19 +1297,23 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         self._fire("meter_recovered" if recovered else "meter_unavailable")
         if self.opt(CONF_NOTIFY_HEALTH):
             if recovered:
-                await self._async_send("✅ Watermeter is weer bereikbaar, lekbewaking werkt weer.")
+                await self._async_send(self._t("meter_recovered"))
             else:
                 await self._async_send(
-                    f"📡⚠️ Watermeter ({self.meter_entity}) is al "
-                    f"{int(self._num(CONF_HEALTH_GRACE))} minuten niet bereikbaar. "
-                    "Lekbewaking werkt niet tot de meter terug is."
+                    self._t(
+                        "meter_unavailable",
+                        entity=self.meter_entity,
+                        minutes=int(self._num(CONF_HEALTH_GRACE)),
+                    )
                 )
 
-    async def _async_send(self, message: str) -> None:
+    async def _async_send(self, message: str) -> bool:
+        """Send via the notify action. A failure is never silent: Home Assistant gets
+        a repair issue and the message itself as a persistent notification."""
         action = (self.opt(CONF_NOTIFY_ACTION) or "").strip()
         target = (self.opt(CONF_NOTIFY_TARGET) or "").strip()
         if not action or "." not in action:
-            return
+            return False
         domain, service = action.split(".", 1)
         data: dict[str, Any] = {"message": message}
         service_target: dict[str, Any] | None = None
@@ -1166,14 +1324,53 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
                 data["target"] = target
         try:
             await self.hass.services.async_call(
-                domain, service, data, target=service_target, blocking=False
+                domain, service, data, target=service_target, blocking=True
             )
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("Sending notification via %s failed", action)
+        except Exception as err:  # noqa: BLE001 - any failure of a third-party action
+            _LOGGER.error("Sending notification via %s failed: %s", action, err)
+            await self._async_notify_failed(action, str(err) or type(err).__name__, message)
+            return False
+        if self.notify_failed is not None:
+            self.notify_failed = None
+            ir.async_delete_issue(self.hass, DOMAIN, self._notify_issue_id)
+            self._notify_listeners()
+        return True
+
+    @property
+    def _notify_issue_id(self) -> str:
+        return f"notify_failed_{self.entry.entry_id}"
+
+    async def _async_notify_failed(self, action: str, error: str, message: str) -> None:
+        self.notify_failed = error
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._notify_issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="notify_failed",
+            translation_placeholders={"action": action, "error": error},
+        )
+        try:
+            await self.hass.services.async_call(
+                "persistent_notification",
+                "create",
+                {
+                    "title": self._t("fallback_title"),
+                    "message": self._t(
+                        "fallback_body", action=action, error=error, message=message
+                    ),
+                    "notification_id": f"{DOMAIN}_{self.entry.entry_id}_fallback",
+                },
+                blocking=False,
+            )
+        except Exception:  # noqa: BLE001 - persistent_notification not loaded
+            _LOGGER.debug("Could not create the fallback notification", exc_info=True)
+        self._notify_listeners()
 
     # ----------------------------------------------------------------- actions
     async def async_send_test(self) -> None:
-        await self._async_send("💧 Testmelding van Waterbewaking.")
+        await self._async_send(self._t("test"))
 
     async def async_reset_streak(self) -> None:
         self.streak = 0
@@ -1188,10 +1385,8 @@ class WaterMonitor(CostsMixin, RecognitionMixin, ReportMixin):
         """Simulate a leak for a few minutes and send the alert, without closing the valve."""
         self.test_until = dt_util.utcnow() + timedelta(minutes=TEST_DURATION_MINUTES)
         self._fire("leak_test")
-        await self._async_send(
-            "🧪💧 TEST lekalarm: zo ziet een melding van onafgebroken stroming eruit. "
-            f"De lek-sensor staat {TEST_DURATION_MINUTES} minuten aan; de hoofdkraan wordt niet bediend."
-        )
+        await self._async_send(self._t("leak_test", minutes=TEST_DURATION_MINUTES))
+        self._schedule_tick(dt_util.utcnow(), force_fast=True)
         self._notify_listeners()
 
     async def async_stop_leak_test(self) -> None:

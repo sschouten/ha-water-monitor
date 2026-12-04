@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .const import SENSITIVITIES, WEEKDAYS
+from .messages import LANGUAGES
 
 CURRENCY = "{currency}"
 
@@ -51,6 +52,7 @@ SETTINGS: tuple[Setting, ...] = (
     _s("notify_health", "mdi:bell-ring"),
     _s("notify_away", "mdi:bell-ring"),
     _s("notify_frost", "mdi:bell-ring"),
+    _sel("message_language", LANGUAGES, "mdi:translate"),
     # Daily usage
     _n("alarm_percentage", 0, 500, 1, "%", "mdi:percent"),
     _n("alarm_days", 1, 30, 1, "d", "mdi:calendar-alert"),
@@ -67,6 +69,7 @@ SETTINGS: tuple[Setting, ...] = (
     _n("health_grace", 1, 240, 1, "min", "mdi:access-point-network-off", advanced=True),
     # Away / vacation
     _n("away_leak_duration", 1, 240, 1, "min", "mdi:home-export-outline", advanced=True),
+    _n("away_min_volume", 0, 500, 1, "L", "mdi:home-export-outline", advanced=True),
     _s("vacation_report", "mdi:palm-tree"),
     # Known usage
     _n("exclude_grace", 0, 120, 1, "min", "mdi:sprinkler-variant", advanced=True),

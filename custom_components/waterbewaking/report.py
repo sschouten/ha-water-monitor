@@ -19,36 +19,10 @@ from .const import (
     SESSION_TYPES,
     WEEKDAYS,
 )
+from .messages import MESSAGES, fmt_int, fmt_money
 from .util import _dt, _iso
 
 _LOGGER = logging.getLogger(__name__)
-
-
-TYPE_LABELS = {
-    "shower": "Douche",
-    "toilet": "Toilet",
-    "washer": "Wasmachine",
-    "dishwasher": "Vaatwasser",
-    "known": "Bekend verbruik",
-    "tap": "Kraan/overig",
-}
-ALERT_LABELS = {
-    "night_leak": "Lek 's nachts",
-    "toilet_leak": "Lekkend toilet",
-    "abnormal_usage": "Afwijkend verbruik",
-    "meter_unavailable": "Meter offline",
-    "away_leak": "Lek bij afwezigheid",
-    "frost": "Vorst",
-    "frost_tap_open": "Buitenkraan open bij vorst",
-}
-
-
-def _liters(value: float) -> str:
-    return f"{value:,.0f}".replace(",", ".")
-
-
-def _euro(value: float) -> str:
-    return f"{value:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
 
 
 class ReportMixin:
@@ -79,8 +53,22 @@ class ReportMixin:
         first = (today - timedelta(days=7)).date()
         days = [(first + timedelta(days=i)).isoformat() for i in range(7)]
         prev_days = [(first - timedelta(days=7 - i)).isoformat() for i in range(7)]
-        money = "€" if self.currency == "EUR" else f"{self.currency} "
-        lines = [f"📊 Weekrapport water ({first:%d-%m} t/m {(today - timedelta(days=1)):%d-%m})"]
+        lang = self.language
+        symbol = "€" if self.currency == "EUR" else f"{self.currency} "
+
+        def liters(value: float) -> str:
+            return fmt_int(lang, value)
+
+        def money(value: float) -> str:
+            return f"{symbol}{fmt_money(lang, value)}"
+
+        lines = [
+            self._t(
+                "report_title",
+                first=f"{first:%d-%m}",
+                last=f"{(today - timedelta(days=1)):%d-%m}",
+            )
+        ]
 
         if self.opt(CONF_REPORT_USAGE):
             try:
@@ -92,26 +80,30 @@ class ReportMixin:
             prev = [history[d] for d in prev_days if d in history]
             if this:
                 total = sum(this) * 1000
-                line = f"💧 Verbruik: {_liters(total)} L (gem. {_liters(total / len(this))} L/dag)"
+                line = self._t(
+                    "report_usage", total=liters(total), average=liters(total / len(this))
+                )
                 if len(prev) == 7 and sum(prev) > 0:
                     pct = (sum(this) - sum(prev)) / sum(prev) * 100
-                    line += f"\n    Week ervoor: {_liters(sum(prev) * 1000)} L ({pct:+.0f}%)"
+                    line += self._t(
+                        "report_usage_prev", total=liters(sum(prev) * 1000), pct=f"{pct:+.0f}"
+                    )
                 lines.append(line)
             else:
-                lines.append("💧 Verbruik: nog geen gegevens")
+                lines.append(self._t("report_usage_none"))
 
         if self.opt(CONF_REPORT_COSTS) and self.costs_enabled:
             known = [self.day_stats[d]["cost"] for d in days if "cost" in self.day_stats.get(d, {})]
             showers = sum(self.day_stats.get(d, {}).get("shower_cost", 0.0) for d in days)
             if known:
-                line = f"💶 Kosten: {money}{_euro(sum(known))}"
+                line = self._t("report_costs", amount=money(sum(known)))
                 if len(known) < 7:
-                    line += f" (over {len(known)} dagen)"
+                    line += self._t("report_costs_days", days=len(known))
                 if showers:
-                    line += f" · douches {money}{_euro(showers)}"
+                    line += self._t("report_costs_showers", amount=money(showers))
                 lines.append(line)
             else:
-                lines.append("💶 Kosten: nog geen volledige dag")
+                lines.append(self._t("report_costs_none"))
 
         if self.opt(CONF_REPORT_SESSIONS):
             totals: dict[str, dict[str, float]] = {}
@@ -121,15 +113,15 @@ class ReportMixin:
                     t["count"] += value["count"]
                     t["liters"] += value["liters"]
             if totals:
-                lines.append("🚿 Tapbeurten:")
+                lines.append(self._t("report_sessions"))
                 for kind in SESSION_TYPES:
                     if kind in totals:
                         t = totals[kind]
                         lines.append(
-                            f"    {TYPE_LABELS[kind]}: {int(t['count'])}× · {_liters(t['liters'])} L"
+                            f"    {self._t('type_' + kind)}: {int(t['count'])}× · {liters(t['liters'])} L"
                         )
             else:
-                lines.append("🚿 Tapbeurten: geen")
+                lines.append(self._t("report_sessions_none"))
 
         if self.opt(CONF_REPORT_ALERTS):
             start = dt_util.as_utc(today - timedelta(days=7))
@@ -140,10 +132,15 @@ class ReportMixin:
                 if ts is not None and start <= ts < end:
                     counts[alert["type"]] = counts.get(alert["type"], 0) + 1
             if counts:
+                labels = MESSAGES[lang]
                 lines.append(
-                    "🔔 Meldingen: "
-                    + ", ".join(f"{ALERT_LABELS.get(k, k)} {v}×" for k, v in counts.items())
+                    self._t(
+                        "report_alerts",
+                        items=", ".join(
+                            f"{labels.get('alert_' + k, k)} {v}×" for k, v in counts.items()
+                        ),
+                    )
                 )
             else:
-                lines.append("🔔 Meldingen: geen ✅")
+                lines.append(self._t("report_alerts_none"))
         return "\n".join(lines)

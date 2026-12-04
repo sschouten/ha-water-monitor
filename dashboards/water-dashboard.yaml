@@ -1338,6 +1338,12 @@ views:
             card_mod:
               style:
                 hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Melding bij vorst, en als de buitenkraan dan nog open staat.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: select.waterbewaking_message_language
+            name: Taal van meldingen
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Nederlands, Engels of automatisch de taal van Home Assistant.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
           - entity: switch.waterbewaking_vacation_report
             name: Dagelijks vakantiebericht
             secondary_info: last-changed
@@ -1473,6 +1479,12 @@ views:
               card_mod:
                 style:
                   hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Zoveel minuten stroming als niemand thuis is geeft een alarm.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
+          - entity: number.waterbewaking_away_min_volume
+            name: Minimaal bij afwezigheid
+            secondary_info: last-changed
+            card_mod:
+              style:
+                hui-generic-entity-row $: '.secondary { font-size: 0 !important; } .secondary::after { content: ''Pas alarm bij afwezigheid vanaf zoveel liter in één stuk. 0 = uit.''; font-size: 12px; color: var(--secondary-text-color); white-space: normal; display: block; }'
           - entity: time.waterbewaking_night_start
             name: Start nachtbewaking
             secondary_info: last-changed

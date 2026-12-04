@@ -114,18 +114,18 @@ async def test_frost_alerts(
     calls = async_mock_service(hass, "whatsapp", "send_message")
     await _setup(hass, options={"outdoor_temp_entity": "sensor.buiten", "outdoor_tap_entity": "valve.buitenkraan"})
     hass.states.async_set("sensor.buiten", "-1.5", {"unit_of_measurement": "°C"})
-    await _step(hass, freezer, 15)
+    await _step(hass, freezer, 60)
     assert hass.states.get("binary_sensor.waterbewaking_frost").state == "on"
     assert len(calls) == 1 and "vriezen" in calls[0].data["message"]
     hass.states.async_set("valve.buitenkraan", "open")
-    await _step(hass, freezer, 15)
-    await _step(hass, freezer, 15)
+    await _step(hass, freezer, 60)
+    await _step(hass, freezer, 60)
     assert len(calls) == 2 and "buitenkraan staat open" in calls[1].data["message"]
     hass.states.async_set("sensor.buiten", "0.5", {"unit_of_measurement": "°C"})
-    await _step(hass, freezer, 15)
+    await _step(hass, freezer, 60)
     assert hass.states.get("binary_sensor.waterbewaking_frost").state == "on"  # hysteresis
     hass.states.async_set("sensor.buiten", "2.0", {"unit_of_measurement": "°C"})
-    await _step(hass, freezer, 15)
+    await _step(hass, freezer, 60)
     assert hass.states.get("binary_sensor.waterbewaking_frost").state == "off"
 
 

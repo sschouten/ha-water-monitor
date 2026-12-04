@@ -14,6 +14,7 @@ class WaterSettingEntity(WaterMonitorEntity):
     """A setting stored by the integration and editable from a dashboard."""
 
     _attr_entity_category = EntityCategory.CONFIG
+    _listen = "settings"
 
     def __init__(self, monitor: WaterMonitor, setting: Setting, platform: str) -> None:
         super().__init__(

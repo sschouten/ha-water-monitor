@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -122,13 +123,15 @@ class WaterBinarySensor(WaterMonitorEntity, BinarySensorEntity):
 
     def __init__(self, monitor: WaterMonitor, description: WaterBinaryDescription) -> None:
         super().__init__(monitor, description, "binary_sensor")
+        self._snapshot: tuple[Any, Any] | None = None
 
-    @property
-    def is_on(self) -> bool:
-        return self.entity_description.value_fn(self.monitor)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        if self.entity_description.attrs_fn is None:
-            return None
-        return self.entity_description.attrs_fn(self.monitor)
+    def _refresh(self) -> bool:
+        description = self.entity_description
+        value = description.value_fn(self.monitor)
+        attrs = description.attrs_fn(self.monitor) if description.attrs_fn else None
+        if (value, attrs) == self._snapshot:
+            return False
+        self._snapshot = (value, deepcopy(attrs))
+        self._attr_is_on = value
+        self._attr_extra_state_attributes = attrs
+        return True

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -259,24 +260,26 @@ async def async_setup_entry(
 
 class WaterSensor(WaterMonitorEntity, SensorEntity):
     entity_description: WaterSensorDescription
+    # Long lists stay available on dashboards but are not written to the database
+    _unrecorded_attributes = frozenset({"history", "recent", "values", "by_type"})
 
     def __init__(self, monitor: WaterMonitor, description: WaterSensorDescription) -> None:
         super().__init__(monitor, description, "sensor")
         if description.unit_fn is not None:
             self._attr_native_unit_of_measurement = description.unit_fn(monitor)
+        self._snapshot: tuple[Any, Any, Any] | None = None
 
-    @property
-    def native_value(self) -> float | int | datetime | None:
-        return self.entity_description.value_fn(self.monitor)
-
-    @property
-    def last_reset(self) -> datetime | None:
-        if self.entity_description.last_reset_fn is None:
-            return None
-        return self.entity_description.last_reset_fn(self.monitor)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        if self.entity_description.attrs_fn is None:
-            return None
-        return self.entity_description.attrs_fn(self.monitor)
+    def _refresh(self) -> bool:
+        description = self.entity_description
+        monitor = self.monitor
+        value = description.value_fn(monitor)
+        attrs = description.attrs_fn(monitor) if description.attrs_fn else None
+        reset = description.last_reset_fn(monitor) if description.last_reset_fn else None
+        if (value, attrs, reset) == self._snapshot:
+            return False
+        # Copy: session records can still change after they are listed (gas reading)
+        self._snapshot = (value, deepcopy(attrs), reset)
+        self._attr_native_value = value
+        self._attr_extra_state_attributes = attrs
+        self._attr_last_reset = reset
+        return True

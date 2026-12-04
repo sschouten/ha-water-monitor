@@ -105,9 +105,9 @@ All other settings are `number`, `time`, `switch` and `select` entities of the W
 
 | Group | Main settings |
 |---|---|
-| Notifications | Which alerts are sent, daily vacation message, test notification |
+| Notifications | Which alerts are sent, daily vacation message, notification language, test notification |
 | Weekly report | On/off, day, time, and which parts (usage, costs, sessions, alerts) |
-| Leak detection | Sensitivity, night watch start/end, frost temperature |
+| Leak detection | Sensitivity, night watch start/end, minimum volume while away, frost temperature |
 | Daily usage | Alarm threshold (%), days above threshold, average (rolling or same weekday) |
 | Leaking toilet | On/off, night only, sensitivity |
 | Session recognition | Washing machine plug, dishwasher plug and their power threshold |
@@ -127,6 +127,12 @@ All other settings are `number`, `time`, `switch` and `select` entities of the W
 Changing one of these numbers switches the level to *custom* automatically.
 
 **Advanced settings.** About 30 settings, such as margins, pauses, detection limits and temperatures, are marked advanced. They are hidden on the device page, but still work on dashboards. On the Config tab they sit in a folded **Advanced** section per group.
+
+**Away alarm.** While nobody is home, an alarm needs both the duration of the sensitivity level *and* a minimum volume in that stretch (default 5 L, `number.waterbewaking_away_min_volume`, 0 = off). Two unrelated litres a few minutes apart therefore do not raise an alarm. The message shows the minutes and the litres.
+
+**Notification language.** Messages and the weekly report are sent in Dutch or English. *Automatic* follows the language of Home Assistant (Dutch when it is set to Dutch, English otherwise); `select.waterbewaking_message_language` fixes it. Installs from before 1.6 stay on Dutch until you change it.
+
+**Failed notifications.** If the notify action fails or does not exist, Home Assistant shows a repair and the missed message as a persistent notification. The repair disappears when a notification gets through again.
 
 **Prices.** If a price sensor is set under Configure, it is used; otherwise the fixed price. Enter prices including VAT and, for water, including the tap water tax. Sensors in €/L are converted to €/m³.
 
@@ -234,6 +240,8 @@ For one row per session, store the `waterbewaking_session` event with an automat
 ## How it works
 
 - **Flow:** water counts as "running" while the meter reading has increased within the last 15 minutes (configurable). This also catches small leaks on pulse meters, from about 0.07 L/min at 1 L per pulse. Without a flow sensor the flow rate is estimated from the size of each meter step and the time between steps.
+- **Continuous flow:** the time between the first and the last meter step of one stretch (steps less than the flow window apart). The quiet time after the last step does not count, so one single pulse is never a leak.
+- **Light on Home Assistant:** the integration reacts to meter changes and checks every 15 s only while water runs or a session is open, otherwise every 60 s. Entities are only updated when their value changes, settings only when a setting changes, long lists (history, recent sessions) are kept out of the recorder, and routine state is saved in batches.
 - **Sessions:** a session starts when flow starts and ends after a 150 s pause (configurable). With a flow sensor, only time with actual flow counts towards the duration.
 - **Leaking toilet:** looks for small sessions (0.5–3 L) that are close to each other in size. With *normal* sensitivity, 4 of them within 60 minutes raise the alarm. It clears after 2 hours without such refills.
 - **Recognition:** first known usage, then washing machine / dishwasher (power above 5 W during the session, short pauses up to 5 min allowed), then shower, then toilet flush (3–9 L, at most 120 s, under 10% hot water). Everything else is *other tap*. All limits are settings.
@@ -246,13 +254,20 @@ For one row per session, store the `waterbewaking_session` event with an automat
 
 - Settings made in the options of an earlier version are taken over automatically. Leak and toilet values that match a level get that level; other values become *custom*.
 - 1.5.0 removed the price mode selects (the price sensor is now used automatically) and disabled the separate `last_session_duration` / `_flow` / `_hot_water` sensors; their values are attributes of `sensor.waterbewaking_last_session`. Re-enable them on the entity page if you use them.
+- 1.6.0 adds a minimum volume for the away alarm (default 5 L) and a notification language (existing installs stay on Dutch). `sensor.waterbewaking_flow` is rounded to 0.1 L/min.
 - See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
 ## Disclaimer
 
 This integration does not replace leak or moisture sensors at appliances. A leak that only happens while a tap is in use does not show up as continuous flow. Test your settings, for example with the leak test switch.
 
+## Diagnostics
+
+Settings › Devices & services › Waterbewaking › ⋮ › **Download diagnostics** gives one file with the settings and the internal counters (flow, leak, away, session). The notify target is left out. Attach it to an issue.
+
 ## Tests
+
+The tests also run on GitHub on every push and before every release.
 
 ```
 pip install pytest-homeassistant-custom-component

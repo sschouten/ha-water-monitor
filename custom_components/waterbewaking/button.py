@@ -58,6 +58,7 @@ async def async_setup_entry(
 
 class WaterButton(WaterMonitorEntity, ButtonEntity):
     entity_description: WaterButtonDescription
+    _listen = None  # a button has no state that follows the monitor
 
     def __init__(self, monitor: WaterMonitor, description: WaterButtonDescription) -> None:
         super().__init__(monitor, description, "button")

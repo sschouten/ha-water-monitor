@@ -376,6 +376,9 @@
       },
       "appliance_grace": {
         "name": "Appliance pause tolerance"
+      },
+      "away_min_volume": {
+        "name": "Minimum volume while away before alarm"
       }
     },
     "select": {
@@ -434,6 +437,14 @@
           "high": "High",
           "custom": "Custom"
         }
+      },
+      "message_language": {
+        "name": "Notification language",
+        "state": {
+          "auto": "Automatic (Home Assistant language)",
+          "nl": "Nederlands",
+          "en": "English"
+        }
       }
     },
     "time": {
@@ -449,6 +460,12 @@
       "report_time": {
         "name": "Weekly report time"
       }
+    }
+  },
+  "issues": {
+    "notify_failed": {
+      "title": "Waterbewaking could not send a notification",
+      "description": "The notify action `{action}` failed: {error}\n\nCheck the notify action and target under **Configure** on the integration, then press *Send test notification*. The missed message is shown as a persistent notification in Home Assistant. This repair disappears as soon as a notification gets through again."
     }
   }
 }

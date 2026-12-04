@@ -49,6 +49,8 @@ CONF_HEALTH_GRACE = "health_grace"
 # Away / vacation
 CONF_PRESENCE_ENTITY = "presence_entity"
 CONF_AWAY_LEAK_DURATION = "away_leak_duration"
+CONF_AWAY_MIN_VOLUME = "away_min_volume"
+CONF_MESSAGE_LANGUAGE = "message_language"
 CONF_NOTIFY_AWAY = "notify_away"
 CONF_VALVE_ON_AWAY = "valve_on_away"
 CONF_VACATION_REPORT = "vacation_report"
@@ -171,6 +173,8 @@ DEFAULTS: dict[str, object] = {
     CONF_HEALTH_GRACE: 10,
     CONF_PRESENCE_ENTITY: "",
     CONF_AWAY_LEAK_DURATION: 5,
+    CONF_AWAY_MIN_VOLUME: 5.0,
+    CONF_MESSAGE_LANGUAGE: "auto",
     CONF_NOTIFY_AWAY: True,
     CONF_VALVE_ON_AWAY: False,
     CONF_VACATION_REPORT: True,
@@ -223,7 +227,9 @@ DEFAULTS: dict[str, object] = {
 DEFAULT_NAME = "Waterbewaking"
 EVENT_ALERT = "waterbewaking_alert"
 STORAGE_VERSION = 1
-TICK_SECONDS = 15
+TICK_SECONDS = 15  # while water runs or a session is open
+IDLE_TICK_SECONDS = 60  # otherwise
+SAVE_DELAY_SECONDS = 30  # routine state is written in batches
 TEST_DURATION_MINUTES = 5
 MAX_SESSIONS_KEPT = 100
 INACTIVE_STATES = {"off", "closed", "closing", "idle", "standby", "unavailable", "unknown", "", "0", "false", "none", "not_home"}

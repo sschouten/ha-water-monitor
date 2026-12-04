@@ -12,7 +12,18 @@ permissions:
   contents: write
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest-homeassistant-custom-component
+      - run: pytest -q -p no:logging tests
   release:
+    # Alleen een release als de tests slagen
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.0 – Lighter and more reliable
+
+**Lighter on Home Assistant**
+
+- Entities are only updated when their value or attributes change. Before, all ~100 entities were recalculated and written every 15 seconds.
+- The ~65 setting entities only follow changed settings, not the tick.
+- The tick is 15 s while water runs or a session is open and 60 s otherwise. Presence, valve, outdoor tap and known-usage entities are followed directly, so nothing reacts slower.
+- `sensor.waterbewaking_flow` is rounded to 0.1 L/min, so sensor jitter no longer creates a new state every few seconds.
+- Long attributes (`history`, `recent`, `values`, `by_type`) are no longer written to the recorder. They are still there for dashboards.
+- Routine state is saved in batches of 30 s instead of on every change. Alarms, settings and shutdown still save at once.
+- Options are cached instead of rebuilt on every read.
+
+**More reliable**
+
+- **Failed notifications are no longer silent:** Home Assistant shows a repair, and the missed message as a persistent notification.
+- **Diagnostics:** download one file with settings and internal counters from the integration page.
+- "Meter reachable again" is reported at once instead of at the next tick. One failed tick no longer stops the monitoring.
+- The tests now run on GitHub on every push, and a release is only made when they pass.
+
+**Notifications**
+
+- **Language:** messages and the weekly report in Dutch or English (`select.waterbewaking_message_language`). *Automatic* follows Home Assistant. Existing installs stay on Dutch.
+- **Away alarm shows litres**, for example "6 L in 5 minutes"; the night leak message too. The `waterbewaking_alert` event has a `liters` field for both.
+- **Minimum volume for the away alarm** (`number.waterbewaking_away_min_volume`, default 5 L, 0 = off): two unrelated litres a few minutes apart no longer raise an alarm.
+- Dashboard: both new settings are on the Config tab.
+
 ## 1.5.1 – Fix
 
 - **Away alarm on a single pulse fixed.** One meter step (e.g. 1 L) kept "water running" on for the flow window, and that quiet tail counted as continuous flow, so the away alarm fired after 5 minutes with 0.0 L/min. Continuous flow now only counts the span actually covered by meter steps. This also applies to the night leak check.
